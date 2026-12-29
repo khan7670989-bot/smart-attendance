@@ -680,8 +680,22 @@ function friendly(e){var c=e.code||e.message||'';if(c==='api-off')return 'Google
 window.busy=function(btn,fn){if(btn.disabled)return;btn.disabled=true;btn.classList.add('spin');Promise.resolve().then(fn).catch(fail).then(function(){btn.disabled=false;btn.classList.remove('spin');});};
 function fail(e){if(e.message==='401'||e.message==='403'){localStorage.removeItem('gdExp');showScreen('drivewhy');}else toast(friendly(e));info();}
 function spin(on){document.querySelectorAll('.google,.gbtn,#driveGo').forEach(function(b){b.disabled=on;b.classList.toggle('spin',on);});}
-function signIn(){if(signing)return;signing=true;var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});spin(true);
-firebase.auth().signInWithPopup(p).catch(function(e){toast(friendly(e));}).then(function(){signing=false;spin(false);});}
+var attempt=0,releaseTimer;
+function release(id){if(id!==attempt)return;clearTimeout(releaseTimer);signing=false;spin(false);}
+function signIn(){if(signing)return;signing=true;var id=++attempt,p=new firebase.auth.GoogleAuthProvider(),auth=firebase.auth();p.setCustomParameters({prompt:'select_account'});spin(true);
+var left=false;
+// Some phones report a closed Google window late or never, so also watch for the app coming back
+function away(){if(document.visibilityState==='hidden')left=true;else back();}
+function gone(){left=true;}
+function back(){if(!left)return;clearTimeout(releaseTimer);releaseTimer=setTimeout(function(){if(!auth.currentUser){release(id);done_();}},3000);}
+function done_(){document.removeEventListener('visibilitychange',away);window.removeEventListener('blur',gone);window.removeEventListener('focus',back);}
+document.addEventListener('visibilitychange',away);window.addEventListener('blur',gone);window.addEventListener('focus',back);
+(async function(){try{await auth.signInWithPopup(p);}
+catch(e){if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'||e.code==='auth/user-cancelled')return;
+if(e.code==='auth/popup-blocked'){try{await auth.signInWithRedirect(p);}catch(x){toast(friendly(x));}return;}
+if(id===attempt)toast(friendly(e));}
+finally{done_();release(id);}})();}
+window.addEventListener('pageshow',function(){attempt++;clearTimeout(releaseTimer);signing=false;spin(false);});
 window.connectDrive=function(){var u=me();if(!u||signing)return;if(!navigator.onLine){toast('No internet connection');return;}signing=true;spin(true);
 var p=new firebase.auth.GoogleAuthProvider();p.addScope(SCOPE);p.setCustomParameters({login_hint:u.email||''});
 u.reauthenticateWithPopup(p).then(function(r){localStorage.setItem('gdTok',r.credential.accessToken);localStorage.setItem('gdExp',Date.now()+3300000);showScreen('backup');info();
@@ -847,6 +861,33 @@ auth.onAuthStateChanged(function(u){run++;el('admZoom').style.display='none';
 if(!u){login();return;}
 if((u.email||'').toLowerCase()!==ADMIN){page('Access denied');signOutBtn();return;}
 load();});
+})();
+</script>
+<style>
+#home #who{display:none}
+body:has(#home[style*="block"]) .wrap>h1+.sub{margin-bottom:10px}
+#home.screen{margin-top:0;padding-top:0}
+#classBar{display:block;position:relative;padding:8px 12px;margin:0 auto 10px}
+#home .stats{margin:0 auto 10px}
+#home .menuGrid{margin-top:0;padding-top:0}
+#home .takeBtn{margin-top:4px}
+.ccRow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;line-height:1.4;color:var(--ivory);overflow-wrap:anywhere}
+.ccRow+.ccRow{border-top:1px solid #f4c55a2e}
+.ccRow svg{flex:none;width:18px;height:18px;padding:5px;border-radius:50%;border:1px solid #f4c55a66;background:#031a12;fill:var(--gold)}
+.ccRow>span{min-width:0}.ccRow em{font-style:normal;color:#a9d8c6}
+.ccRow.first{padding-right:128px;min-height:34px}
+.ccGo{position:absolute;top:8px;right:10px;width:auto;margin:0;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;border-radius:30px;font-size:12px;background:var(--gold);color:#1d1503}
+.ccGo svg{width:14px;height:14px;padding:3px;border-radius:50%;background:#04251a;fill:none;stroke:var(--gold);stroke-width:2.5}
+</style>
+<script>
+(function(){
+var icons={college:'M12 4 1 9l11 5 9-4v6h2V9zM6 13v4c3 3 9 3 12 0v-4l-6 3z',dept:'M4 21V3h10v6h6v12h-5v-4h-3v4zM7 6v2h2V6zm0 4v2h2v-2zm0 4v2h2v-2zm9-2v2h2v-2z',cls:'M2 5c4-2 7-1 9 1v14c-2-2-5-2-9-1zm20 0c-4-2-7-1-9 1v14c2-2 5-2 9-1z',teacher:'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm-8 9c0-4 4-7 8-7s8 3 8 7z',students:'M12 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm-7 1a2.5 2.5 0 100-5 2.5 2.5 0 000 5zm14 0a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM6 20c0-4 3-7 6-7s6 3 6 7zM0 19c0-3 2-5 5-5h1c-1 1-2 3-2 5zm24 0c0-3-2-5-5-5h-1c1 1 2 3 2 5z'};
+function row(k,label,value,cls){return '<div class="ccRow '+(cls||'')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg><span>'+(label?'<em>'+label+':</em> ':'')+esc(value)+'</span></div>';}
+var homeBeforeCard=openHome;
+openHome=function(){homeBeforeCard();if(!db.setup)return;var s=db.setup,n=db.students.length;
+el('classBar').innerHTML='<button type="button" class="ccGo" onclick="event.stopPropagation();showClasses()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0112-4l2 2m0-5v5h-5M19 14a7 7 0 01-12 4l-2-2m0 5v-5h5"/></svg>Change Class</button>'+
+row('college','College',s.college,'first')+row('dept','Department',s.dept)+row('cls','Class',s.cls+', '+s.subject)+row('teacher','Teacher',s.teacher)+row('students','',n+(n===1?' student':' students'));};
+if(el('home').style.display==='block')openHome();
 })();
 </script>
 </body>
