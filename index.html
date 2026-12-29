@@ -796,5 +796,58 @@ b.disabled=true;b.classList.add('spin');firebase.firestore().collection('feedbac
 .then(function(){el('fbBox').style.display='none';toast('Thank you for your feedback');}).catch(function(){toast('Feedback could not be sent. Please try again');}).then(function(){b.disabled=false;b.classList.remove('spin');});}
 avatar();
 </script>
+<div id="admin"><div id="admBox"></div></div>
+<div id="admZoom" onclick="this.style.display='none'"><img alt="Full size screenshot"></div>
+<style>
+#admin,#admZoom{display:none;position:fixed;inset:0;overflow:auto;background:#02170f;z-index:200}
+#admBox{max-width:560px;margin:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 40px;text-align:center}
+#admBox input{width:100%;box-sizing:border-box;margin:6px 0}
+#admBox .card{margin:12px 0;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+#admBox .card b{color:var(--gold)}
+#admBox .card img{width:90px;height:90px;object-fit:cover;margin:4px 6px 4px 0;border-radius:8px;cursor:pointer;border:1px solid var(--gold)}
+#admZoom{background:#000e;z-index:205;text-align:center}#admZoom img{max-width:100%;height:auto}
+body.admin #choose{z-index:210}body.admin #toast{z-index:220}body.admin #avatar{display:none!important}
+</style>
+<script>
+(function(){
+var ADMIN='khan7670989@gmail.com',run=0;
+function wanted(){return /\/admin\/?$/.test(location.pathname)||location.hash==='#admin';}
+if(!wanted())return;
+document.body.classList.add('admin');el('admin').style.display='block';
+showScreen=function(){};
+var box=el('admBox');
+function node(tag,text,parent,cls){var n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;(parent||box).appendChild(n);return n;}
+function button(text,fn,cls,parent){var b=node('button',text,parent,cls);b.type='button';b.onclick=fn;return b;}
+function page(title){box.innerHTML='';node('h2',title);}
+if(!(window.firebase&&firebase.apps.length&&firebase.firestore)){page('Admin');node('p','Firebase could not load. Check your internet and reload.');return;}
+var auth=firebase.auth();
+function login(){page('Admin Login');
+var mail=node('input');mail.type='email';mail.placeholder='Email';
+var pass=node('input');pass.type='password';pass.placeholder='Password';
+var msg;function err(e){msg.textContent=e.message;}
+var b=button('Login',function(){msg.textContent='';b.disabled=true;localStorage.removeItem('gdTok');localStorage.removeItem('gdExp');auth.signInWithEmailAndPassword(mail.value.trim(),pass.value).catch(function(e){err(e);b.disabled=false;});},'green');
+button('Set or reset password',function(){if(mail.value.trim()!==ADMIN){msg.textContent='Enter the admin email first';return;}auth.sendPasswordResetEmail(ADMIN).then(function(){msg.textContent='Reset email sent. Check your inbox.';}).catch(err);},'grey');
+msg=node('p','');pass.onkeydown=function(e){if(e.key==='Enter')b.click();};}
+function signOutBtn(){button('Sign out',function(){auth.signOut();},'grey');}
+function value(v,card){
+if(typeof v==='string'&&(/^data:image\//.test(v)||/^https?:\/\/\S+(\.(png|jpe?g|gif|webp)(\?\S*)?|alt=media\S*)$/i.test(v))){var i=node('img',null,card);i.src=v;i.alt='Screenshot';i.onclick=function(){el('admZoom').querySelector('img').src=v;el('admZoom').style.display='block';};}
+else if(v&&v.toDate)node('span',v.toDate().toLocaleString(),card);
+else if(Array.isArray(v)){if(!v.length)node('span','None',card);v.forEach(function(x){value(x,card);});}
+else node('span',v&&typeof v==='object'?JSON.stringify(v):String(v),card);}
+function load(){var id=++run;page('User Feedback');button('Refresh',load,'green');signOutBtn();var status=node('p','Loading…'),list=node('div');
+firebase.firestore().collection('feedback').get({source:'server'}).then(function(snap){if(id!==run)return;
+function time(d){var t=d.data().createdAt;return t&&t.toMillis?t.toMillis():0;}
+function count(){status.textContent=list.children.length?list.children.length+' feedback':'No feedback yet';}
+snap.docs.slice().sort(function(a,b){return time(b)-time(a);}).forEach(function(doc){var d=doc.data(),card=node('div',null,list,'card');
+var order=['name','email','rating','message','screenshots','createdAt','uid'];
+order.filter(function(k){return k in d;}).concat(Object.keys(d).filter(function(k){return order.indexOf(k)<0;})).forEach(function(k){var row=node('div',null,card);node('b',k+': ',row);if(k==='rating')node('span','★'.repeat(Math.max(0,Math.min(5,+d[k]||0)))+' ('+d[k]+'/5)',row);else value(d[k],row);});
+var del=button('Delete',function(){choose('Delete this feedback permanently?',[['Delete',function(){del.disabled=true;doc.ref.delete().then(function(){card.remove();count();toast('Feedback deleted');}).catch(function(e){del.disabled=false;status.textContent=e.message;toast(e.message);});}],['Cancel']]);},'del',card);});
+count();}).catch(function(e){if(id===run)status.textContent=e.message;});}
+auth.onAuthStateChanged(function(u){run++;el('admZoom').style.display='none';
+if(!u){login();return;}
+if((u.email||'').toLowerCase()!==ADMIN){page('Access denied');signOutBtn();return;}
+load();});
+})();
+</script>
 </body>
 </html>

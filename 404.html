@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Smart Attendance</title>
+<script>
+var p=location.pathname;
+if(/\/admin\/?$/.test(p))location.replace(p.replace(/admin\/?$/,'')+'#admin');
+else document.write('Page not found');
+</script>
