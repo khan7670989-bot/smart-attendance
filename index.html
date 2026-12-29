@@ -357,6 +357,17 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 #choose>div{width:100%;max-width:340px;max-height:90vh;overflow:auto;background:var(--card);border:2px solid var(--gold);border-radius:24px;padding:20px;text-align:center;animation:fadeUp .25s}
 #chooseMsg{white-space:pre-line;line-height:1.5;margin-bottom:8px}
 </style>
+<style>
+#avatar{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;width:42px;height:42px;margin:0;padding:0;border-radius:50%;border:2px solid var(--gold);overflow:hidden;display:none;z-index:90;background:var(--card);color:var(--gold);font-size:18px}
+#avatar img,#meBox img{width:100%;height:100%;object-fit:cover}
+.sheet{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:18px;z-index:105}
+.sheet>div{width:100%;max-width:350px;max-height:90vh;overflow:auto;background:var(--card);border:2px solid var(--gold);border-radius:24px;padding:20px;text-align:center;overflow-wrap:anywhere}
+#mePic{width:80px;height:80px;margin:0 auto 8px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);font-size:40px;line-height:80px}
+#stars button{width:auto;margin:0;padding:4px;background:none;box-shadow:none;font-size:34px;color:#47705f}#stars button.on{color:var(--gold)}
+#fbText{width:100%;box-sizing:border-box;min-height:90px;padding:10px;border-radius:12px;border:1px solid var(--line);background:#052a21;color:var(--ivory);font:inherit}
+#fbShots img{width:70px;height:70px;object-fit:cover;margin:4px;border-radius:8px}
+@media print{#avatar,.sheet{display:none!important}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -395,9 +406,9 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <button class="menu " onclick="showToday()"><i>📋</i><span>Today</span></button>
 <button class="menu " onclick="showRecord()"><i>👨‍🎓</i><span>Students</span></button>
 <button class="menu " onclick="showReport()"><i>📄</i><span>Report</span></button>
-<button class="menu " onclick="openHome();showScreen('clg')"><i>🏛️</i><span>Clg Profile</span></button>
-<button class="menu " onclick="editProfile()"><i>✏️</i><span>Edit</span></button>
-<button class="menu " onclick="showBackup()"><i>☁️</i><span>Backup &amp; Restore</span><small>Google Drive backup</small></button>
+<button class="menu " onclick="openHome();showScreen('clg')"><i>🏛️</i><span>Class Profile</span></button>
+<button class="menu " onclick="showBackup()"><i>☁️</i><span>Backup &amp; Restore</span></button>
+<button class="menu " onclick="openFeedback()"><i>⭐</i><span>Rate &amp; Feedback</span></button>
 <button class="menu logoutBtn" onclick="logout()"><i>🚪</i><span>Logout</span></button>
 </div>
 </div>
@@ -427,10 +438,17 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <input type="file" id="bkFile" accept=".json,application/json" onchange="uploadBackup(this)" hidden>
 <button class="grey" onclick="openHome()">Back to Home</button></div>
 
+<div id="drivewhy" class="screen"><div class="card" style="text-align:center">
+<div style="font-size:54px">☁️</div><h2>Google Drive <span>Permission</span></h2>
+<p class="welcomeLine">To keep a backup copy, Smart Attendance needs permission to save one file in its own hidden folder in your Google Drive. It cannot see your other files.</p>
+<button class="green" id="driveGo" onclick="connectDrive()">Allow and Back Up</button>
+<button class="grey" onclick="openHome()">Not now</button>
+</div></div>
+
 <div id="clg" class="screen"><div class="card">
-<h2>College <span>Profile</span></h2>
+<h2>Class <span>Profile</span></h2>
 <div class="homeInfo" id="homeInfo"></div>
-<button class="green" onclick="editProfile()">Edit Details</button>
+<button class="green" onclick="editProfile()">Edit</button>
 <button onclick="openHome()">Back to Home</button>
 </div></div>
 
@@ -660,10 +678,15 @@ function token(){return +localStorage.getItem('gdExp')>Date.now()?localStorage.g
 function hasData(){return !!(db.setup||(db.others&&db.others.length));}
 function friendly(e){var c=e.code||e.message||'';if(c==='api-off')return 'Google Drive API is turned off. Enable it in Google Cloud Console';if(!navigator.onLine||/network|Failed to fetch/i.test(c))return 'No internet connection';if(/popup-closed|cancelled-popup/.test(c))return 'Sign-in cancelled';if(/popup-blocked/.test(c))return 'Popup blocked. Please allow popups and try again';if(c==='403')return 'Drive permission denied. Sign in again and allow Drive access';if(c==='unauthorized-domain'||/unauthorized-domain/.test(c))return 'This website is not authorized in Firebase';return 'Backup or sign-in failed. Please try again';}
 window.busy=function(btn,fn){if(btn.disabled)return;btn.disabled=true;btn.classList.add('spin');Promise.resolve().then(fn).catch(fail).then(function(){btn.disabled=false;btn.classList.remove('spin');});};
-function fail(e){if(e.message==='401'||e.message==='403'){localStorage.removeItem('gdExp');popup((e.message==='401'?'Your Google session expired.':'Drive permission is needed.')+' Sign in again?',signIn);}else toast(friendly(e));info();}
-function signIn(){if(signing)return;signing=true;var p=new firebase.auth.GoogleAuthProvider();p.addScope(SCOPE);var last=firebase.auth().currentUser;if(last&&last.email)p.setCustomParameters({login_hint:last.email});
-var btns=document.querySelectorAll('.google,.gbtn');btns.forEach(function(b){b.disabled=true;b.classList.add('spin');});
-firebase.auth().signInWithPopup(p).then(function(r){localStorage.setItem('gdTok',r.credential.accessToken);localStorage.setItem('gdExp',Date.now()+3300000);return check();}).catch(function(e){toast(friendly(e));}).then(function(){signing=false;btns.forEach(function(b){b.disabled=false;b.classList.remove('spin');});});}
+function fail(e){if(e.message==='401'||e.message==='403'){localStorage.removeItem('gdExp');showScreen('drivewhy');}else toast(friendly(e));info();}
+function spin(on){document.querySelectorAll('.google,.gbtn,#driveGo').forEach(function(b){b.disabled=on;b.classList.toggle('spin',on);});}
+function signIn(){if(signing)return;signing=true;var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});spin(true);
+firebase.auth().signInWithPopup(p).catch(function(e){toast(friendly(e));}).then(function(){signing=false;spin(false);});}
+window.connectDrive=function(){var u=me();if(!u||signing)return;if(!navigator.onLine){toast('No internet connection');return;}signing=true;spin(true);
+var p=new firebase.auth.GoogleAuthProvider();p.addScope(SCOPE);p.setCustomParameters({login_hint:u.email||''});
+u.reauthenticateWithPopup(p).then(function(r){localStorage.setItem('gdTok',r.credential.accessToken);localStorage.setItem('gdExp',Date.now()+3300000);showScreen('backup');info();
+return read().then(function(x){if(x&&(!hasData()||x.updatedAt>stamp())){offer(x,'Backup found in Google Drive');return;}ready=true;info();if(!hasData()){toast('Drive connected');return;}if(!stamp())set('_t',Date.now());return upload().then(done);});})
+.catch(function(e){if(e.code==='auth/user-mismatch')toast('Please choose the same Google account');else if(/^auth\//.test(e.code||''))toast(friendly(e));else fail(e);}).then(function(){signing=false;spin(false);});};
 function call(url,opt){var t=token();if(!t)return Promise.reject(new Error('401'));opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers);return fetch(url,opt).then(function(r){if(!r.ok)return r.text().then(function(t){if(r.status===403&&/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(t))throw new Error('api-off');throw new Error(String(r.status));});return r;});}
 function find(){return call(API+'?spaces=appDataFolder&fields=files(id)&q='+encodeURIComponent("name='"+NAME+"'")).then(function(r){return r.json();}).then(function(j){return j.files[0];});}
 function read(){return find().then(function(f){return f?call(API+'/'+f.id+'?alt=media').then(function(r){return r.json();}):null;});}
@@ -681,14 +704,14 @@ if(x&&(!hasData()||!stamp()||x.updatedAt>stamp())){offer(x,hasData()?'A newer or
 ready=true;info();if(hasData()&&(!x||x.updatedAt<stamp())&&(!freq()||due()))return upload();}).catch(fail);}
 function later(){clearTimeout(timer);timer=setTimeout(function(){var f=freq();if(f==='never'||f==='day'&&!due()||f==='week'&&!due())return;
 if(f==='ask'){choose('Data changed. Backup now?',[['Yes',function(){run();}],['Not now']]);return;}
-if(!navigator.onLine)return;if(!token()){toast('Saved on phone. Sign in again to back up');return;}if(ready)upload().catch(fail);else check();},1500);}
+if(!navigator.onLine)return;if(!token())return;if(ready)upload().catch(fail);else check();},1500);}
 save=function(){var ok=localSave();if(ok&&me()){set('_t',Date.now());set('_pend','1');later();}return ok;};
 window.addEventListener('online',function(){if(me()&&get('_pend'))later();});
-function info(){var u=me(),last=+get('_last');el('bkInfo').innerHTML='<b>Backup:</b> '+(u&&token()&&get('_freq')!=='never'?'On':'Off')+'<br><b>Last backup:</b> '+(last?esc(new Date(last).toLocaleString()):'Never')+'<br><b>Google email:</b> '+(u?esc(u.email||(u.providerData[0]||{}).email||u.displayName):'Not signed in <button class="mini" onclick="bkSignIn()">Sign in</button>');}
+function info(){var u=me(),last=+get('_last');el('bkInfo').innerHTML='<b>Backup:</b> '+(u&&token()&&get('_freq')!=='never'?'On':'Off')+'<br><b>Last backup:</b> '+(last?esc(new Date(last).toLocaleString()):'Never'); }
 window.bkSignIn=function(){if(need())info();};
-window.showBackup=function(){info();showScreen('backup');};
+window.showBackup=function(){if(me()&&!token()){showScreen('drivewhy');return;}info();showScreen('backup');};
 function done(){toast('Backup complete: '+new Date().toLocaleString());info();}
-function need(){if(!navigator.onLine){toast('No internet connection');return false;}if(!me()||!token()){choose('Please sign in with Google first',[['Sign in',function(){if(fb&&location.protocol.indexOf('http')===0)signIn();else toast('Open the app from your website to sign in');}],['Cancel']]);return false;}return true;}
+function need(){if(!navigator.onLine){toast('No internet connection');return false;}if(!me()||!token()){showScreen('drivewhy');return false;}return true;}
 function run(){if(!need())return;if(!hasData()){toast('Nothing to back up yet');return;}
 var b=document.querySelector('#backup .bk');if(b.disabled)return;
 busy(b,function(){return read().then(function(x){function go(){ready=true;if(!stamp())set('_t',Date.now());return upload().then(done);}
@@ -715,11 +738,11 @@ choose('File downloaded successfully.',list);};
 window.uploadBackup=function(inp){var f=inp.files[0];inp.value='';if(!f)return;var b=document.querySelectorAll('#backup .bk')[3];
 busy(b,function(){return f.text().then(function(t){var x;try{x=JSON.parse(t);}catch(e){}offer(x,'Backup file selected');});});};
 var homeForUser=openHome;
-openHome=function(){homeForUser();var u=me();el('who').innerHTML=u?(u.photoURL?'<img referrerpolicy="no-referrer" alt="" src="'+esc(u.photoURL)+'">':'')+'<span>'+esc(u.displayName||u.email)+'</span>':'';};
+openHome=function(){homeForUser();var u=me();el('who').innerHTML=u?(u.photoURL?'<img referrerpolicy="no-referrer" alt="" src="'+esc(u.photoURL)+'">':'')+'<span>'+esc(u.displayName||'Teacher')+'</span>':'';};
 if(fb){
 if(location.protocol.indexOf('http')!==0){afterLogin=function(){toast('Sign-in only works from your website link. Please open the app there.');};}
 else{afterLogin=signIn;logout=function(){clearTimeout(timer);localStorage.removeItem('gdTok');localStorage.removeItem('gdExp');localStorage.removeItem('saLastUid');firebase.auth().signOut().catch(function(e){toast(friendly(e));});};}
-firebase.auth().onAuthStateChanged(function(u){ready=false;clearTimeout(timer);if(u){localStorage.setItem('saLastUid',u.uid);if(db.setup)openHome();info();if(!signing&&token())check();else if(due())choose('Your backup is due. Sign in to back up now?',[['Sign in',signIn],['Not now']]);}});
+firebase.auth().onAuthStateChanged(function(u){ready=false;clearTimeout(timer);if(u){localStorage.setItem('saLastUid',u.uid);if(db.setup)openHome();info();if(!signing&&token())check();else if(due())choose('Your Drive backup is due. Back up now?',[['Back up',function(){showScreen('drivewhy');}],['Not now']]);}});
 }else{afterLogin=function(){toast('No internet connection. Connect and open the app again.');};var id=localStorage.getItem('saLastUid');if(id){currentKey='smartAttendance_'+id;try{db=JSON.parse(localStorage.getItem(currentKey))||db;}catch(e){}afterLogin=function(){if(db.setup)openHome();else showScreen('setup');};afterLogin();}}
 })();
 </script>
@@ -746,6 +769,32 @@ if(!db.setup){['college','dept','cls','subject','teacher'].forEach(function(i){e
 pull();});
 window.addEventListener('online',function(){if(user){if(ready)push();else pull();}});
 })();}
+</script>
+<button id="avatar" aria-label="My profile" onclick="openMe()"></button>
+<div class="sheet" id="meBox"><div><div id="mePic"></div><h2 id="meName"></h2><p class="welcomeLine" id="meMail"></p>
+<button class="grey" onclick="el('meBox').style.display='none'">Close</button></div></div>
+<div class="sheet" id="fbBox"><div><h2>Rate &amp; <span>Feedback</span></h2><div id="stars"></div>
+<textarea id="fbText" maxlength="1000" placeholder="Suggestion or complaint"></textarea>
+<button class="grey" onclick="el('fbFile').click()">📎 Add screenshots (max 3)</button><input type="file" id="fbFile" accept="image/*" multiple hidden onchange="addShots(this)"><div id="fbShots"></div>
+<p class="welcomeLine" style="font-size:12px">Your name and email are sent with this feedback.</p>
+<button class="green" id="fbSend" onclick="sendFeedback()">Send</button><button class="grey" onclick="el('fbBox').style.display='none'">Cancel</button></div></div>
+<script>
+function authUser(){return window.firebase&&firebase.apps.length?firebase.auth().currentUser:null;}
+function photo(u){return u.photoURL?'<img referrerpolicy="no-referrer" alt="" src="'+esc(u.photoURL)+'">':esc((u.displayName||'T').charAt(0));}
+function avatar(){var u=authUser(),a=el('avatar');a.style.display=u&&!document.body.classList.contains('onLogin')?'block':'none';if(u)a.innerHTML=photo(u);else{el('meBox').style.display='none';el('fbBox').style.display='none';el('meMail').textContent='';}}
+var screenWithAvatar=showScreen;showScreen=function(id){screenWithAvatar(id);avatar();};
+if(window.firebase&&firebase.apps.length)firebase.auth().onAuthStateChanged(avatar);
+function openMe(){var u=authUser();if(!u)return;el('mePic').innerHTML=photo(u);el('meName').textContent=u.displayName||'Teacher';el('meMail').textContent=u.email||'';el('meBox').style.display='flex';}
+var rating=0,shots=[];
+function drawStars(){el('stars').innerHTML=[1,2,3,4,5].map(function(n){return '<button type="button" aria-label="'+n+' stars" class="'+(n<=rating?'on':'')+'" onclick="rating='+n+';drawStars()">★</button>';}).join('');}
+function drawShots(){el('fbShots').innerHTML=shots.map(function(s,i){return '<img alt="Remove screenshot" src="'+s+'" onclick="shots.splice('+i+',1);drawShots()">';}).join('');}
+function openFeedback(){rating=0;shots=[];el('fbText').value='';drawStars();drawShots();el('fbBox').style.display='flex';}
+function shrink(f){return new Promise(function(ok,no){var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var max=1100,q=.7,out;do{var s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);max*=.8;q-=.05;}while(out.length>250000&&max>200);URL.revokeObjectURL(url);ok(out);};img.onerror=no;img.src=url;});}
+function addShots(inp){var files=Array.prototype.slice.call(inp.files,0,3-shots.length);if(inp.files.length>files.length)toast('Only 3 screenshots are allowed');inp.value='';files.forEach(function(f){shrink(f).then(function(d){if(shots.length<3){shots.push(d);drawShots();}}).catch(function(){toast('This picture could not be opened');});});}
+function sendFeedback(){var u=authUser(),b=el('fbSend');if(!rating){toast('Please choose a star rating');return;}if(!u||!navigator.onLine||!firebase.firestore){toast('Internet is needed to send feedback');return;}
+b.disabled=true;b.classList.add('spin');firebase.firestore().collection('feedback').add({uid:u.uid,name:u.displayName||'',email:u.email||'',rating:rating,message:el('fbText').value.trim(),screenshots:shots,createdAt:firebase.firestore.FieldValue.serverTimestamp()})
+.then(function(){el('fbBox').style.display='none';toast('Thank you for your feedback');}).catch(function(){toast('Feedback could not be sent. Please try again');}).then(function(){b.disabled=false;b.classList.remove('spin');});}
+avatar();
 </script>
 </body>
 </html>
