@@ -469,8 +469,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div class="app">Smart <span>Attendance</span> App</div>
 <div class="powered">Powered by <b>Huzaifa</b></div>
 </div>
-<button class="green" onclick="printToday()">⬇ Download PDF</button>
-<button onclick="startAttendance()">Take / Edit Today's Attendance</button>
+<button class="green" onclick="printToday()">Download PDF</button>
 <button class="backBtn" onclick="openHome()">Back to Home</button>
 </div></div>
 
@@ -613,6 +612,12 @@ if(el('home').style.display=='block')openHome();
 var baseShow=showScreen;
 showScreen=function(id){baseShow(id);document.body.classList.toggle('onLogin',id==='login');};
 document.body.classList.toggle('onLogin',el('login').style.display!=='none'&&el('home').style.display!=='block'&&el('setup').style.display!=='block');
+function pdfHeader(doc,title){var s=db.setup,W=doc.internal.pageSize.getWidth(),y=30,rows=[['College',s.college],['Department',s.dept],['Teacher',s.teacher],['Class',s.cls+', '+s.subject]];
+doc.setFillColor(3,32,26);doc.rect(0,0,W,22,'F');doc.setFont('times','bold');doc.setFontSize(16);doc.setTextColor(244,197,90);doc.text(title,W/2,14,{align:'center'});
+doc.setFontSize(11);var parts=rows.map(function(r){return doc.splitTextToSize(String(r[1]||'-'),W-78);});var tall=parts.reduce(function(n,t){return n+t.length*5+4;},4);
+doc.setFillColor(248,245,232);doc.setDrawColor(212,165,60);doc.setLineWidth(.8);doc.roundedRect(14,y-4,W-28,tall,4,4,'FD');y+=3;
+rows.forEach(function(r,i){doc.setFont('helvetica','bold');doc.setTextColor(10,82,58);doc.text(r[0]+':',20,y);doc.setFont('helvetica','normal');doc.setTextColor(20);doc.text(parts[i],56,y);y+=parts[i].length*5+4;});
+return y+6;}
 function pdfFooter(doc){var W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),n=doc.getNumberOfPages();
 for(var i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(244,197,90);doc.setLineWidth(.8);doc.line(14,H-22,W-14,H-22);
 doc.setFont('times','bold');doc.setFontSize(13);doc.setTextColor(10,52,41);doc.text('Smart Attendance App',W/2,H-15,{align:'center'});
@@ -624,10 +629,7 @@ if(!window.jspdf){popup('PDF ke liye internet on karke app dobara kholein');retu
 var s=db.setup,day=localDate(),data=db.records[day]||{},names={P:'Present',A:'Absent',L:'Leave'},c={P:0,A:0,L:0};
 var rows=db.students.map(function(st,i){var m=data[st.roll];if(m)c[m]++;return [i+1,st.roll,st.name,st.father||'-',st.phone||'-',names[m]||'Not Marked'];});
 var doc=new jspdf.jsPDF(),W=doc.internal.pageSize.getWidth();
-doc.setFillColor(3,32,26);doc.rect(0,0,W,30,'F');doc.setTextColor(244,197,90);doc.setFontSize(17);doc.text(s.college,W/2,13,{align:'center',maxWidth:W-20});
-doc.setFontSize(11);doc.setTextColor(255);doc.text('Daily Attendance Sheet - '+day,W/2,23,{align:'center'});
-var grid={theme:'grid',margin:{left:14,right:14,bottom:28},styles:{fontSize:10,cellPadding:3,lineColor:[31,107,83],lineWidth:.2,textColor:[0,0,0],valign:'middle'},headStyles:{fillColor:[10,52,41],textColor:[244,197,90],halign:'center'}};
-doc.autoTable(Object.assign({},grid,{startY:36,body:[['Department',s.dept,'Class',s.cls],['Subject',s.subject,'Teacher',s.teacher]],columnStyles:{0:{fontStyle:'bold'},2:{fontStyle:'bold'}}}));
+doc.lastAutoTable={finalY:pdfHeader(doc,'Daily Attendance Sheet - '+day)-6};
 doc.autoTable(Object.assign({},grid,{startY:doc.lastAutoTable.finalY+6,head:[['Sr','Roll No','Student Name','Father Name','WhatsApp','Status']],body:rows,columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'center',cellWidth:20},5:{halign:'center',cellWidth:26}},
 didParseCell:function(d){if(d.section==='body'&&d.column.index===5){d.cell.styles.fontStyle='bold';d.cell.styles.textColor={Present:[13,122,46],Absent:[180,30,45],Leave:[160,110,0]}[d.cell.raw]||[90,90,90];}}}));
 doc.autoTable(Object.assign({},grid,{startY:doc.lastAutoTable.finalY+6,head:[['Total Students','Present','Absent','Leave']],body:[[rows.length,c.P,c.A,c.L]],bodyStyles:{halign:'center',fontStyle:'bold'}}));
@@ -957,7 +959,7 @@ var mode='m';
 function saved(){return Object.keys(db.records).filter(function(d){return Object.keys(db.records[d]||{}).length;}).sort();}
 function range(){if(mode==='m'){var m=el('repMonth').value;return {label:m,days:saved().filter(function(d){return d.slice(0,7)===m;})};}
 var a=el('repFrom').value,b=el('repTo').value;return {label:a+' to '+b,bad:!a||!b||a>b,days:saved().filter(function(d){return d>=a&&d<=b;})};}
-function emptyText(r){var all=saved();if(r.bad)return 'Please choose a valid From and To date.';if(!db.students.length)return 'No students yet. Add students first.';if(!all.length)return 'No attendance has been saved yet.';return 'Your data is saved only from '+all[0]+' to '+all[all.length-1]+'.';}
+function emptyText(r){var all=saved();if(r.bad)return 'Please choose a valid From and To date.';if(!db.students.length)return 'No students yet. Add students first.';if(!all.length)return noData();return noData();}
 function tally(st,days){var c={P:0,A:0,L:0};days.forEach(function(d){var m=db.records[d][st.roll];if(m)c[m]++;});var n=c.P+c.A+c.L;c.pc=n?Math.round(c.P*100/n)+'%':'-';return c;}
 buildReport=function(){var r=range(),ok=!r.bad&&r.days.length&&db.students.length;paint('repInfo');el('repEmpty').textContent=ok?'':emptyText(r);el('repBox').style.display=ok?'':'none';if(!ok)return;
 el('repHead').innerHTML='<tr><th>Roll</th><th>Name</th><th>P</th><th>A</th><th>L</th><th>%</th></tr>';
@@ -966,14 +968,14 @@ window.setMode=function(m){mode=m;el('segM').className=m==='m'?'on':'';el('segR'
 showReport=function(){if(!has())return;el('repMonth').value=localDate().slice(0,7);el('repFrom').value=localDate().slice(0,8)+'01';el('repTo').value=localDate();showScreen('report');setMode('m');};
 function makeDoc(r){var s=db.setup,doc=new jspdf.jsPDF({orientation:'landscape'}),W=doc.internal.pageSize.getWidth(),sum={P:0,A:0,L:0};
 var rows=db.students.map(function(st){var c=tally(st,r.days);sum.P+=c.P;sum.A+=c.A;sum.L+=c.L;return [st.roll,st.name,c.P,c.A,c.L,c.pc];});
-doc.setFillColor(3,32,26);doc.rect(0,0,W,28,'F');doc.setTextColor(244,197,90);doc.setFontSize(17);doc.text(s.college,14,12,{maxWidth:W-28});doc.setFontSize(11);doc.setTextColor(255);doc.text('Attendance Report: '+r.label+'   Generated: '+localDate(),14,22);
+doc.lastAutoTable={finalY:pdfHeader(doc,'Attendance Report: '+r.label)-7};
 var base={theme:'grid',margin:{left:14,right:14,bottom:28},styles:{fontSize:9,halign:'center'},headStyles:{fillColor:[10,52,41],textColor:[244,197,90]}};
 function table(o){doc.autoTable(Object.assign({},base,{startY:doc.lastAutoTable?doc.lastAutoTable.finalY+7:34},o));}
-table({body:[['Department',s.dept,'Class / Semester',s.cls],['Subject',s.subject,'Teacher',s.teacher],['Days taken',r.days.length,'Students',rows.length],['Total present',sum.P,'Total absent',sum.A],['Total leave',sum.L,'','']]});
+table({body:[['Days taken',r.days.length,'Students',rows.length],['Total present',sum.P,'Total absent',sum.A],['Total leave',sum.L,'','']]});
 table({head:[['Roll','Student Name','Present','Absent','Leave','Attendance']],body:rows,columnStyles:{1:{halign:'left'}}});
 for(var i=0;i<r.days.length;i+=15){(function(days){table({head:[['Roll','Name'].concat(days.map(function(d){return d.slice(8)+'/'+d.slice(5,7);}))],body:db.students.map(function(st){return [st.roll,st.name].concat(days.map(function(d){return db.records[d][st.roll]||'-';}));}),styles:{fontSize:8,halign:'center',cellPadding:1.5}});})(r.days.slice(i,i+15));}
 pdfFooter(doc);return doc;}
-window.getReport=function(btn,share){var r=range();if(r.bad||!r.days.length||!db.students.length){buildReport();toast(emptyText(r));return;}if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
+window.getReport=function(btn,share){var r=range();if(r.bad||!db.students.length){buildReport();toast(emptyText(r));return;}if(!r.days.length){buildReport();showNoData();return;}if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
 var name='Attendance-'+r.label.replace(/ /g,'-')+'.pdf';
 function end(){btn.disabled=false;btn.classList.remove('spin');}btn.disabled=true;btn.classList.add('spin');
 if(share){try{var f=new File([makeDoc(r).output('blob')],name,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(function(e){if(e.name!=='AbortError')toast('Sharing failed. Use Direct Download');}).then(end);return;}toast('Sharing is not available here. Use Direct Download');}catch(e){toast('PDF could not be created');}end();return;}
@@ -996,20 +998,21 @@ setTimeout(function(){if(first)el('splashText').textContent='Still loading. Chec
 button.backBtn{background:#c62839!important;color:#fff!important;border:0!important;opacity:1!important;width:100%;min-height:48px;border-radius:14px!important;font-weight:bold;margin:10px 0 0}
 #report .card>button{display:block;width:100%;margin:10px 0 0}
 #report .card>button:disabled{opacity:.45}
-#takenNote{display:none;margin-top:8px;text-align:center;color:#3ddc97;font-weight:bold}
-#home .takeBtn:not(.due)+#takenNote{display:block}
-#takenNote{grid-column:1/-1}
 #avatar{position:absolute}body:not(.onHome) #avatar{display:none!important}
 </style>
 <script>
 (function(){
 function taken(){return !!Object.keys(db.records[localDate()]||{}).length;}
+window.noData=function(){var all=Object.keys(db.records).filter(function(d){return Object.keys(db.records[d]||{}).length;}).sort();
+return all.length?'No data found for this period. Data saved on this device: '+all[0]+' to '+all[all.length-1]+'. Please update your data from Backup.':'No data found for this period. No attendance is saved on this device yet. Please update your data from Backup.';};
+window.showNoData=function(){choose(noData(),[['Go to Backup',function(){showBackup();}],['Close']]);};
 window.takeClick=function(){if(taken()){popup("Attendance already taken today. You can edit it in Today's Report.");return;}startAttendance();};
-var note=document.createElement('div');note.id='takenNote';note.textContent='Attendance has been taken.';var take=document.querySelector('#home .takeBtn');take.parentNode.insertBefore(note,take.nextSibling);
-var edit=document.createElement('button');edit.type='button';edit.className='green';edit.textContent="✏️ Edit Today's Attendance";edit.onclick=function(){startAttendance();};
+var label=document.querySelector('#home .takeBtn span');
+var home2=openHome;openHome=function(){home2();label.textContent=taken()?'Attendance has been taken':'Take Attendance';};
+var edit=document.createElement('button');edit.type='button';edit.className='green';edit.textContent="Edit Today's Attendance";edit.onclick=function(){startAttendance();};
 var back=document.querySelector('#today .backBtn');if(back)back.parentNode.insertBefore(edit,back);
-var today1=showToday;showToday=function(){today1();edit.style.display=taken()?'':'none';};
-var pdfToday=printToday;printToday=function(){if(!taken()){popup("You have not taken today's attendance yet.");return;}pdfToday();};
+var today1=showToday;showToday=function(){today1();};
+var pdfToday=printToday;printToday=function(){if(!taken()){showNoData();return;}pdfToday();};
 /* reports: a date range must be chosen first */
 var sends=Array.prototype.filter.call(document.querySelectorAll('#report .card>button'),function(b){return !b.classList.contains('backBtn')&&/getReport/.test(b.getAttribute('onclick'));});
 function ready(){var range=el('byRange').style.display!=='none',ok=!range||!!(el('repFrom').value&&el('repTo').value);sends.forEach(function(b){b.disabled=!ok;});if(!ok){el('repEmpty').textContent='Please select the From and To dates.';el('repBox').style.display='none';}}
