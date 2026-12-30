@@ -1111,5 +1111,205 @@ if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebas
 })();
 
 </script>
+<script>
+(function () {
+  'use strict';
+
+  function todayKeyForPdf() {
+    return typeof localDate === 'function' ? localDate() : new Date().toISOString().slice(0, 10);
+  }
+
+  function savedTodayRecord() {
+    var day = todayKeyForPdf();
+    return db && db.records && db.records[day] ? db.records[day] : {};
+  }
+
+  function hasRealTodayMarks(record) {
+    return Object.keys(record || {}).some(function (roll) {
+      return record[roll] === 'P' || record[roll] === 'A' || record[roll] === 'L';
+    });
+  }
+
+  function showTodayNotTakenMessage() {
+    popup("You have not taken today's attendance yet.\nPlease take today's attendance first.");
+  }
+
+  function formatTodayDate(value) {
+    var p = value.split('-');
+    var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return Number(p[2]) + ' ' + months[Number(p[1]) - 1] + ' ' + p[0];
+  }
+
+  function makeTodayPdf() {
+    var record = savedTodayRecord();
+    var day = todayKeyForPdf();
+    var setup = db.setup || {};
+    var students = Array.isArray(db.students) ? db.students : [];
+    var Pdf = window.jspdf && window.jspdf.jsPDF;
+
+    if (!hasRealTodayMarks(record)) {
+      showTodayNotTakenMessage();
+      return;
+    }
+    if (!Pdf) {
+      popup('PDF could not be loaded. Please connect to the internet and try again.');
+      return;
+    }
+
+    try {
+      var doc = new Pdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      if (typeof doc.autoTable !== 'function') {
+        popup('PDF table tool could not be loaded. Please reload the app and try again.');
+        return;
+      }
+
+      var pageWidth = doc.internal.pageSize.getWidth();
+      var pageHeight = doc.internal.pageSize.getHeight();
+      var left = 12;
+      var right = pageWidth - 12;
+      var counts = { P: 0, A: 0, L: 0 };
+      var labels = { P: 'Present', A: 'Absent', L: 'Leave' };
+      var rows = students.map(function (student) {
+        var mark = record[String(student.roll)];
+        if (labels[mark]) counts[mark]++;
+        return [String(student.roll == null ? '' : student.roll), String(student.name || ''), labels[mark] || 'Not Marked'];
+      });
+
+      /* Header: college, department, class/teacher, then report title. */
+      doc.setFillColor(7, 54, 39);
+      doc.rect(0, 0, pageWidth, 4, 'F');
+      doc.setTextColor(18, 47, 34);
+      doc.setFont('times', 'bold');
+      doc.setFontSize(18);
+      doc.text(String(setup.college || 'College'), pageWidth / 2, 16, { align: 'center', maxWidth: pageWidth - 28 });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(74, 91, 80);
+      doc.text(String(setup.dept || 'Department'), pageWidth / 2, 23, { align: 'center', maxWidth: pageWidth - 28 });
+
+      doc.setDrawColor(194, 157, 70);
+      doc.setLineWidth(0.35);
+      doc.line(left, 28, right, 28);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(34, 48, 39);
+      doc.text('Class: ' + String(setup.cls || '-'), left, 35, { maxWidth: (pageWidth - 30) / 2 });
+      doc.text('Teacher: ' + String(setup.teacher || '-'), right, 35, { align: 'right', maxWidth: (pageWidth - 30) / 2 });
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(11, 72, 49);
+      doc.text("Today's Attendance Report", pageWidth / 2, 45, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(80, 88, 82);
+      doc.text(formatTodayDate(day), pageWidth / 2, 51, { align: 'center' });
+
+      /* One compact summary strip. */
+      var summaryY = 57;
+      var summaryH = 15;
+      var gap = 2;
+      var boxW = (pageWidth - 24 - gap * 3) / 4;
+      var summary = [
+        ['Total Students', students.length],
+        ['Total Present', counts.P],
+        ['Total Absent', counts.A],
+        ['Total Leave', counts.L]
+      ];
+      summary.forEach(function (item, index) {
+        var x = left + index * (boxW + gap);
+        doc.setFillColor(246, 248, 246);
+        doc.setDrawColor(197, 207, 199);
+        doc.setLineWidth(0.25);
+        doc.roundedRect(x, summaryY, boxW, summaryH, 1.5, 1.5, 'FD');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(82, 92, 84);
+        doc.text(item[0], x + boxW / 2, summaryY + 5.5, { align: 'center' });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(24, 45, 32);
+        doc.text(String(item[1]), x + boxW / 2, summaryY + 11.5, { align: 'center' });
+      });
+
+      /* One student table; autoTable repeats only its heading on later pages. */
+      doc.autoTable({
+        startY: 78,
+        head: [['Roll', 'Name', 'Status']],
+        body: rows,
+        theme: 'grid',
+        margin: { left: left, right: left, top: 10, bottom: 23 },
+        showHead: 'everyPage',
+        rowPageBreak: 'avoid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 9,
+          textColor: [32, 42, 35],
+          lineColor: [190, 199, 192],
+          lineWidth: 0.2,
+          cellPadding: 2.4,
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [10, 68, 47],
+          textColor: [255, 239, 190],
+          fontStyle: 'bold',
+          halign: 'center'
+        },
+        alternateRowStyles: { fillColor: [248, 250, 248] },
+        columnStyles: {
+          0: { cellWidth: 28, halign: 'center' },
+          1: { halign: 'left' },
+          2: { cellWidth: 42, halign: 'center', fontStyle: 'bold' }
+        },
+        didParseCell: function (data) {
+          if (data.section !== 'body' || data.column.index !== 2) return;
+          var status = data.cell.raw;
+          if (status === 'Present') {
+            data.cell.styles.textColor = [20, 125, 60];
+            data.cell.styles.fillColor = [232, 247, 237];
+          } else if (status === 'Absent') {
+            data.cell.styles.textColor = [185, 35, 45];
+            data.cell.styles.fillColor = [255, 235, 237];
+          } else if (status === 'Leave') {
+            data.cell.styles.textColor = [175, 105, 0];
+            data.cell.styles.fillColor = [255, 245, 220];
+          }
+        }
+      });
+
+      /* Same footer position on every generated page. */
+      var pageCount = doc.getNumberOfPages();
+      for (var page = 1; page <= pageCount; page++) {
+        doc.setPage(page);
+        doc.setDrawColor(194, 157, 70);
+        doc.setLineWidth(0.35);
+        doc.line(left, pageHeight - 17, right, pageHeight - 17);
+        doc.setFont('times', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(10, 68, 47);
+        doc.text('Smart Attendance App', pageWidth / 2, pageHeight - 11, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(82, 92, 84);
+        doc.text('Powered by Huzaifa', pageWidth / 2, pageHeight - 6.5, { align: 'center' });
+      }
+
+      var filename = 'Todays-Attendance-' + day + '.pdf';
+      /* Keep the save call synchronous inside the click gesture for mobile browsers. */
+      doc.save(filename);
+      if (typeof toast === 'function') toast('Today attendance PDF downloaded.');
+    } catch (error) {
+      if (typeof toast === 'function') toast('PDF could not be created. Please try again.');
+      else popup('PDF could not be created. Please try again.');
+      console.error('Today PDF generation failed:', error);
+    }
+  }
+
+  /* Replace every older Today handler so the old grid/date-range popup chain cannot run. */
+  window.printToday = makeTodayPdf;
+})();
+
+</script>
 </body>
 </html>
