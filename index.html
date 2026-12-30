@@ -1026,5 +1026,90 @@ if(el('home').style.display==='block'&&db.setup)openHome();
 if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}
 })();
 </script>
+<script>
+(function () {
+  'use strict';
+  function todayKey() { return localDate(); }
+  function todayRecord() { return db.records && db.records[todayKey()] ? db.records[todayKey()] : {}; }
+  function hasSavedToday() {
+    var r = todayRecord();
+    return Object.keys(r).some(function (roll) { return r[roll] === 'P' || r[roll] === 'A' || r[roll] === 'L'; });
+  }
+
+  /* Keep the existing professional PDF generator, but bypass the old
+     date-range/Backup popup for the Today tab only. */
+  var existingTodayPdf = window.printToday;
+  window.printToday = function () {
+    if (!hasSavedToday()) {
+      popup("You have not taken today's attendance yet.\nPlease take today's attendance first.");
+      return;
+    }
+    existingTodayPdf();
+  };
+
+  function resetConfirmLabels() {
+    el('popOk').textContent = 'OK';
+    el('popNo').textContent = 'Cancel';
+  }
+
+  function deleteTodayAttendance() {
+    if (!hasSavedToday()) {
+      popup("Today's attendance has not been taken yet. There is nothing to delete.");
+      return;
+    }
+    el('popMsg').textContent = "Are you sure you want to delete today's attendance?";
+    el('popOk').textContent = 'Yes, Delete';
+    el('popNo').textContent = 'Cancel';
+    el('popNo').style.display = 'block';
+    el('pop').style.display = 'flex';
+
+    el('popOk').onclick = function () {
+      el('pop').style.display = 'none';
+      resetConfirmLabels();
+      var key = todayKey();
+      if (db.records && Object.prototype.hasOwnProperty.call(db.records, key)) {
+        delete db.records[key];
+      }
+      if (save()) {
+        showToday();
+        popup("Today's attendance has been deleted.");
+      }
+    };
+    el('popNo').onclick = function () {
+      el('pop').style.display = 'none';
+      resetConfirmLabels();
+    };
+  }
+
+  function addDeleteButton() {
+    var today = el('today');
+    if (!today || today.querySelector('#deleteTodayAttendanceBtn')) return;
+    var card = today.querySelector('.card');
+    var back = today.querySelector('.backBtn');
+    if (!card || !back) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'deleteTodayAttendanceBtn';
+    b.className = 'deleteTodayBtn';
+    b.textContent = "Delete Today's Attendance";
+    b.addEventListener('click', deleteTodayAttendance);
+    card.insertBefore(b, back);
+  }
+
+  /* Match the existing full-width Today buttons; only the destructive
+     action receives the app's established red delete treatment. */
+  var style = document.createElement('style');
+  style.textContent = '#today .deleteTodayBtn{display:block;width:100%;margin:16px 0 0;padding:16px;border:0;border-radius:14px;min-height:48px;font-size:18px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#dc2626,#ef4444);box-shadow:0 0 18px #ef444433;cursor:pointer;transition:all .25s ease}#today .deleteTodayBtn:hover{transform:translateY(-2px);box-shadow:0 8px 20px #ef444455;filter:brightness(1.06)}#today .deleteTodayBtn:active{transform:scale(.97)}';
+  document.head.appendChild(style);
+
+  addDeleteButton();
+  var previousShowToday = window.showToday;
+  window.showToday = function () {
+    previousShowToday();
+    addDeleteButton();
+  };
+})();
+
+</script>
 </body>
 </html>
