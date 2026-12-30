@@ -370,6 +370,8 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 </style>
 </head>
 <body>
+<style>#splash{position:fixed;inset:0;z-index:150;background:#02170f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff8e7;text-align:center}#splash i{font-style:normal;font-size:52px;width:96px;height:96px;line-height:92px;border-radius:50%;border:3px double #f4c55a;background:#0a3429}</style>
+<div id="splash"><i>🎓</i><b id="splashTitle">Smart Attendance</b><span id="splashText">Loading</span><div class="ring"></div></div>
 <div class="wrap">
 <div class="logo">🎓</div>
 <h1>Smart <span>Attendance</span></h1>
@@ -394,7 +396,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <label>Subject</label><input id="subject">
 <label>Teacher Name</label><input id="teacher">
 <button class="green" onclick="saveSetup()">Save Profile</button>
-<button class="grey" onclick="setupBack()">Back</button>
+<button class="backBtn" onclick="setupBack()">Back</button>
 </div></div>
 
 <div id="home" class="screen">
@@ -402,7 +404,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div id="classBar"></div>
 <div class="stats" id="stats"></div>
 <div class="menuGrid">
-<button class="menu takeBtn" onclick="startAttendance()"><i>✓</i><span>Take Attendance</span></button>
+<button class="menu takeBtn" onclick="takeClick()"><i>✓</i><span>Take Attendance</span></button>
 <button class="menu " onclick="showToday()"><i>📋</i><span>Today</span></button>
 <button class="menu " onclick="showRecord()"><i>👨‍🎓</i><span>Students</span></button>
 <button class="menu " onclick="showReport()"><i>📄</i><span>Report</span></button>
@@ -417,7 +419,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <h2>My <span>Classes</span></h2>
 <div id="classList"></div>
 <button class="green" onclick="newClass()">+ Add New Class</button>
-<button onclick="openHome()">Back to Home</button>
+<button class="backBtn" onclick="openHome()">Back to Home</button>
 </div></div>
 
 <div id="demo" class="screen"><div class="card" onclick="askSignIn()">
@@ -425,7 +427,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div class="tableWrap" style="overflow-x:auto"><table id="demoTable"></table></div>
 <button class="green" id="demoBtn"></button>
 </div>
-<button class="grey" onclick="showScreen('login')">Back</button></div>
+<button class="backBtn" onclick="showScreen('login')">Back</button></div>
 
 <div id="backup" class="screen"><div class="bkHead"><div class="bkLogo">🎓</div><h2>Backup &amp; Restore</h2><p>Keep your data safe &amp; secure</p></div>
 <div class="card info" id="bkInfo"></div>
@@ -436,7 +438,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <button class="bk" onclick="el('bkFile').click()"><i>⬆️</i><span>Upload Backup File</span></button>
 </div>
 <input type="file" id="bkFile" accept=".json,application/json" onchange="uploadBackup(this)" hidden>
-<button class="grey" onclick="openHome()">Back to Home</button></div>
+<button class="backBtn" onclick="openHome()">Back to Home</button></div>
 
 <div id="drivewhy" class="screen"><div class="card" style="text-align:center">
 <div style="font-size:54px">☁️</div><h2>Google Drive <span>Permission</span></h2>
@@ -449,7 +451,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <h2>Class <span>Profile</span></h2>
 <div class="homeInfo" id="homeInfo"></div>
 <button class="green" onclick="editProfile()">Edit</button>
-<button onclick="openHome()">Back to Home</button>
+<button class="backBtn" onclick="openHome()">Back to Home</button>
 </div></div>
 
 <div id="today" class="screen"><div class="card wide">
@@ -469,7 +471,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 </div>
 <button class="green" onclick="printToday()">⬇ Download PDF</button>
 <button onclick="startAttendance()">Take / Edit Today's Attendance</button>
-<button onclick="openHome()">Back to Home</button>
+<button class="backBtn" onclick="openHome()">Back to Home</button>
 </div></div>
 
 <div id="record" class="screen"><div class="card wide">
@@ -488,7 +490,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <tbody id="recordBody"></tbody>
 </table>
 </div>
-<button onclick="openHome()">Back to Home</button>
+<button class="backBtn" onclick="openHome()">Back to Home</button>
 </div></div>
 
 <div id="take" class="screen">
@@ -531,13 +533,11 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div class="tableBox" id="repBox"><table><thead id="repHead"></thead><tbody id="repBody"></tbody></table></div>
 <button class="green" onclick="getReport(this,false)">⬇ Direct Download</button>
 <button onclick="getReport(this,true)">✉ Send to Gmail</button>
-<button class="grey" onclick="openHome()">Back to Home</button>
+<button class="backBtn" onclick="openHome()">Back to Home</button>
 <div class="printFooter">
 <div class="app">Smart <span>Attendance</span> App</div>
 <div class="powered">Powered by <b>Huzaifa</b></div>
 </div>
-<button class="green" onclick="printReport()">⬇ Download PDF</button>
-<button onclick="openHome()">Back to Home</button>
 </div></div>
 
 <footer>
@@ -942,7 +942,6 @@ table{border-collapse:collapse;font-size:13px}td,th{padding:8px}
 #splash b{font-family:Georgia,serif;font-size:24px;color:var(--gold)}
 @media print{#splash{display:none}}
 </style>
-<div id="splash"><i>🎓</i><b id="splashTitle">Smart Attendance</b><span id="splashText">Loading…</span><div class="ring"></div></div>
 <script>
 (function(){
 function has(){return !!db.setup;}
@@ -991,6 +990,37 @@ var first=true;
 firebase.auth().onAuthStateChanged(function(u){if(!u){signedOutSeen=true;first=false;hide();return;}
 if(first){first=false;if(has()&&pages[wanted])pages[wanted]();hide();}else if(signedOutSeen){signedOutSeen=false;welcome();}});
 setTimeout(function(){if(first)el('splashText').textContent='Still loading. Check your internet and reload.';},12000);
+})();
+</script>
+<style>
+button.backBtn{background:#c62839!important;color:#fff!important;border:0!important;opacity:1!important;width:100%;min-height:48px;border-radius:14px!important;font-weight:bold;margin:10px 0 0}
+#report .card>button{display:block;width:100%;margin:10px 0 0}
+#report .card>button:disabled{opacity:.45}
+#takenNote{display:none;margin-top:8px;text-align:center;color:#3ddc97;font-weight:bold}
+#home .takeBtn:not(.due)+#takenNote{display:block}
+#takenNote{grid-column:1/-1}
+#avatar{position:absolute}body:not(.onHome) #avatar{display:none!important}
+</style>
+<script>
+(function(){
+function taken(){return !!Object.keys(db.records[localDate()]||{}).length;}
+window.takeClick=function(){if(taken()){popup("Attendance already taken today. You can edit it in Today's Report.");return;}startAttendance();};
+var note=document.createElement('div');note.id='takenNote';note.textContent='Attendance has been taken.';var take=document.querySelector('#home .takeBtn');take.parentNode.insertBefore(note,take.nextSibling);
+var edit=document.createElement('button');edit.type='button';edit.className='green';edit.textContent="✏️ Edit Today's Attendance";edit.onclick=function(){startAttendance();};
+var back=document.querySelector('#today .backBtn');if(back)back.parentNode.insertBefore(edit,back);
+var today1=showToday;showToday=function(){today1();edit.style.display=taken()?'':'none';};
+var pdfToday=printToday;printToday=function(){if(!taken()){popup("You have not taken today's attendance yet.");return;}pdfToday();};
+/* reports: a date range must be chosen first */
+var sends=Array.prototype.filter.call(document.querySelectorAll('#report .card>button'),function(b){return !b.classList.contains('backBtn')&&/getReport/.test(b.getAttribute('onclick'));});
+function ready(){var range=el('byRange').style.display!=='none',ok=!range||!!(el('repFrom').value&&el('repTo').value);sends.forEach(function(b){b.disabled=!ok;});if(!ok){el('repEmpty').textContent='Please select the From and To dates.';el('repBox').style.display='none';}}
+var build1=buildReport;buildReport=function(){build1();ready();};
+var report1=showReport;showReport=function(){report1();el('repFrom').value='';el('repTo').value='';ready();};
+/* avatar only on Home; tap outside closes the window */
+var show1=showScreen;showScreen=function(id){show1(id);var home=el('home').style.display==='block';document.body.classList.toggle('onHome',home);};
+document.body.classList.toggle('onHome',el('home').style.display==='block');
+el('meBox').addEventListener('click',function(e){if(e.target===this)this.style.display='none';});
+if(el('home').style.display==='block'&&db.setup)openHome();
+if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}
 })();
 </script>
 </body>
