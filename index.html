@@ -1311,5 +1311,56 @@ if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebas
 })();
 
 </script>
+<script>
+/* Targeted Class and Report improvements; existing storage and workflows retained. */
+(function(){
+  var searchValue='';
+  function escText(v){return esc(v==null?'':String(v));}
+  function studentWhatsApp(i){
+    var s=db.students[i],p=waNumber(s.phone||''); if(!p)return;
+    var x=db.setup||{};
+    var msg='Assalam-o-Alaikum '+(s.name||'')+',\n\nThis is a message from your teacher, '+(x.teacher||'')+', at '+(x.college||'')+'. Department: '+(x.dept||'')+'. Class: '+(x.cls||'')+'.\n\nPlease contact me if you need any help or information regarding your class.\n\nRegards,\n'+(x.teacher||'Class Teacher');
+    window.open('https://wa.me/'+p+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  }
+  window.showRecord=function(){
+    var root=el('record'); if(!root)return;
+    var top=el('recordStudentTools');
+    if(!top){top=document.createElement('div');top.id='recordStudentTools';top.className='student-tools';var table=root.querySelector('.sheet');root.insertBefore(top,table);}
+    top.innerHTML='<div class="student-total">Total Students: <b>'+db.students.length+'</b></div><input id="studentSearch" type="search" placeholder="Search by student name or roll number" value="'+escText(searchValue)+'" aria-label="Search students">';
+    var head=root.querySelector('.sheet thead');if(head)head.innerHTML='<tr><th>Roll Number</th><th>Student Name</th><th>Father Name</th><th>WhatsApp Number</th><th>Actions</th></tr>'; 
+    var input=el('studentSearch'); input.oninput=function(){searchValue=this.value;render();};
+    function render(){var q=searchValue.trim().toLowerCase(),h='',shown=0;
+      db.students.forEach(function(s,i){if(q&&String(s.name||'').toLowerCase().indexOf(q)<0&&String(s.roll||'').toLowerCase().indexOf(q)<0)return;shown++;
+        var phone=String(s.phone||'').trim();
+        h+='<tr><td>'+escText(s.roll)+'</td><td class="name"><b>'+escText(s.name)+'</b></td><td class="name">'+escText(s.father||'-')+'</td><td>'+ (phone?'<span>'+escText(phone)+'</span> <button type="button" class="wa-student" onclick="studentWhatsApp('+i+')">WhatsApp</button>':'<span class="muted">Not provided</span>')+'</td><td><button class="edit" onclick="editStudent('+i+')">Edit</button> <button class="del" onclick="delStudent('+i+')">Delete</button></td></tr>';
+      });
+      el('recordBody').innerHTML=h||(db.students.length?'<tr><td colspan="5">No students match your search.</td></tr>':'<tr><td colspan="5">No students added yet. Add your first student.</td></tr>');
+      var total=root.querySelector('.student-total'); if(total)total.innerHTML='Total Students: <b>'+db.students.length+'</b>';
+    }
+    render();showScreen('record');
+  };
+  window.studentWhatsApp=studentWhatsApp;
+  /* Report share button: label describes the device share sheet accurately. */
+  document.querySelectorAll('#report button[onclick*="getReport(this,true)"]').forEach(function(b){b.innerHTML='↗ Share';b.setAttribute('aria-label','Share report');});
+  /* Preserve original PDF generation, but block only empty Monthly/Date Range selections. */
+  var oldGetReport=window.getReport;
+  function savedAttendanceDates(){return Object.keys(db.records||{}).filter(function(d){var r=db.records[d]||{};return Object.keys(r).some(function(k){return r[k]==='P'||r[k]==='A'||r[k]==='L';});}).sort();}
+  window.getReport=function(btn,share){
+    var dates=savedAttendanceDates(),isRange=el('byRange').style.display!=='none',from,to;
+    if(isRange){from=el('repFrom').value;to=el('repTo').value;if(!from||!to||from>to){toast('Please select a valid start and end date.');return;}}
+    else {var m=el('repMonth').value;if(!/^\d{4}-\d{2}$/.test(m||'')){toast('Please select a valid month.');return;}from=m+'-01';var a=m.split('-');to=m+'-'+String(new Date(+a[0],+a[1],0).getDate()).padStart(2,'0');}
+    var matching=dates.filter(function(d){return d>=from&&d<=to;});
+    if(!matching.length){
+      if(!dates.length){choose('No attendance data is saved for this class yet. Please take attendance first.',[['Go to Backup',function(){showBackup();}],['Close']]);return;}
+      var first=dates[0],last=dates[dates.length-1];
+      choose('No attendance data is saved for this time.\n\nYour saved data is only from '+first+' to '+last+'. Please select a time inside this range.\n\nIf you saved this data before, go to Backup and restore your data first.',[['Go to Backup',function(){showBackup();}],['Close']]);return;
+    }
+    return oldGetReport.call(this,btn,share);
+  };
+  /* Responsive presentation consistent with the existing green/gold UI. */
+  var style=document.createElement('style');style.textContent='.student-tools{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0}.student-total{font-weight:800;color:var(--gold,#f4c55a);font-size:16px}.student-total b{color:var(--ivory,#fff8e7)}#studentSearch{flex:1;min-width:190px;max-width:420px}.wa-student{background:#25d366!important;color:#062b18!important;padding:8px 11px;min-height:34px;margin:3px;border-radius:9px;font-size:12px;font-weight:800}.muted{opacity:.75}@media(max-width:600px){.student-tools{align-items:stretch;flex-direction:column}.student-tools input{max-width:none;width:100%}#record .sheet table{min-width:650px}}';document.head.appendChild(style);
+})();
+</script>
+
 </body>
 </html>
