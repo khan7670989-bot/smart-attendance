@@ -1617,8 +1617,9 @@ var tools=document.createElement('div');tools.innerHTML='<div class="stTotal"></
 function line(k,v){return '<div class="stLine"><em>'+esc(k)+'</em><span>'+esc(v||'-')+'</span></div>';}
 function render(){var q=el('stSearch').value.trim().toLowerCase(),out='';tools.querySelector('.stTotal').textContent='Total Students: '+db.students.length;
 db.students.forEach(function(s,i){if(q&&[s.name,s.roll,s.father,s.phone].join(' ').toLowerCase().indexOf(q)<0)return;var c={P:0,A:0,L:0};for(var d in db.records){var m=db.records[d][s.roll];if(m)c[m]++;}var t=c.P+c.A+c.L;
-out+='<div class="stCard">'+line('Name',s.name)+line('Roll Number',s.roll)+line('Father Name',s.father)+line('WhatsApp',s.phone)+(s.extra||[]).map(function(x){return line(x.label,x.value);}).join('')+line('Attendance','P '+c.P+' · A '+c.A+' · L '+c.L+(t?' · '+Math.round(c.P*100/t)+'%':''))+
-'<div class="stBtns"><button type="button" class="edit" onclick="editStudent('+i+')">Edit</button><button type="button" class="del" onclick="delStudent('+i+')">Delete</button>'+(s.phone?'<button type="button" class="green" onclick="studentWhatsApp('+i+')">WhatsApp</button>':'')+'</div></div>';});
+out+='<div class="stCard"><button type="button" class="stDots" aria-label="Options for '+esc(s.name)+'" onclick="studentMenu('+i+')">⋮</button>'+line('Name',s.name)+line('Roll Number',s.roll)+line('Father Name',s.father)+
+(s.phone?'<div class="stLine"><em>WhatsApp</em><span><button type="button" class="stChat" onclick="studentMessage('+i+')">💬 '+esc(s.phone)+'</button></span></div>':line('WhatsApp',''))+
+(s.extra||[]).map(function(x){return line(x.label,x.value);}).join('')+line('Attendance','P '+c.P+' · A '+c.A+' · L '+c.L+(t?' · '+Math.round(c.P*100/t)+'%':''))+'</div>';});
 el('stList').innerHTML=out||'<p class="empty">'+(db.students.length?'No student matches your search.':'No student added yet.')+'</p>';}
 el('stSearch').oninput=render;
 var show0=showScreen;showScreen=function(id){show0(id);if(id==='record'&&db.setup)render();};
@@ -1633,5 +1634,41 @@ if(el('record').style.display==='block')render();
 })();
 </script>
 
+<div id="stMsg" class="stModal"><div><h2>Message</h2><p id="stMsgTo"></p><textarea id="stMsgText" placeholder="Write your message here"></textarea><button type="button" class="green" id="stMsgSend">Send on WhatsApp</button><button type="button" class="grey" data-close>Cancel</button></div></div>
+<div id="stDl" class="stModal"><div><h2>Student Record</h2><p id="stDlName"></p><label for="stFrom">From Date</label><input type="date" id="stFrom"><label for="stTo">To Date</label><input type="date" id="stTo"><p id="stDlErr" role="alert"></p><button type="button" class="green" id="stDlGo">⬇ Download PDF</button><button type="button" class="grey" data-close>Cancel</button></div></div>
+<style>
+#record .stCard{position:relative;padding-right:46px}
+#record .stDots{position:absolute;top:4px;right:4px;width:40px;min-height:40px;margin:0;padding:0;background:none;color:var(--gold);font-size:22px;box-shadow:none}
+#record .stChat{white-space:nowrap;width:auto;margin:0;padding:6px 10px;min-height:34px;border-radius:20px;background:#0f5132;color:#7dffb2;border:1px solid #25d366;font-size:14px;text-align:left}
+.stModal{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:18px;z-index:106;animation:fadeIn .25s ease}
+.stModal>div{width:100%;max-width:350px;max-height:90vh;overflow:auto;background:var(--card);border:2px solid var(--gold);border-radius:20px;padding:18px;text-align:center;color:var(--ivory);overflow-wrap:anywhere}
+#stMsgText{width:100%;min-height:120px;box-sizing:border-box;margin:8px 0;padding:10px;background:#052a21;color:var(--ivory);border:1px solid var(--line);font:inherit}
+#stDlErr{color:#ff9aa4;line-height:1.5}
+</style>
+<script>
+(function(){
+var current;
+function close(){el('stMsg').style.display='none';el('stDl').style.display='none';}
+['stMsg','stDl'].forEach(function(id){el(id).addEventListener('click',function(e){if(e.target===this||e.target.hasAttribute('data-close'))close();});});
+window.studentMenu=function(i){var s=db.students[i];if(!s)return;choose(s.name+' (Roll '+s.roll+')',[['Edit',function(){editStudent(i);}],['Delete',function(){delStudent(i);}],['Download Student Record',function(){current=s;el('stDlName').textContent=s.name+' (Roll '+s.roll+')';el('stFrom').value='';el('stTo').value='';el('stDlErr').textContent='';el('stDl').style.display='flex';}],['Cancel']]);};
+window.studentMessage=function(i){var s=db.students[i];if(!s||!s.phone)return;if(current!==s)el('stMsgText').value='';current=s;el('stMsgTo').textContent='To: '+s.name+' · '+s.phone;el('stMsg').style.display='flex';};
+el('stMsgSend').onclick=function(){var text=el('stMsgText').value.trim();if(!text){toast('Please write a message first.');return;}window.open('https://wa.me/'+waNumber(current.phone)+'?text='+encodeURIComponent(text),'_blank','noopener');close();};
+el('stDlGo').onclick=function(){var s=current,a=el('stFrom').value,b=el('stTo').value,err=el('stDlErr');err.textContent='';
+var all=Object.keys(db.records).filter(function(d){return db.records[d][s.roll];}).sort();
+if(!all.length){err.textContent='No attendance has been recorded for this student yet.';return;}
+if(!a||!b){err.textContent='Please select both From Date and To Date.';return;}
+var days=all.filter(function(d){return d>=a&&d<=b;});
+if(!days.length){err.textContent="No record found in these dates. This student's record is available from "+all[0]+' to '+all[all.length-1]+'. Please select dates in this range.';return;}
+if(!window.jspdf){err.textContent='Internet is needed once to load the PDF tool.';return;}
+var words={P:'Present',A:'Absent',L:'Leave'},c={P:0,A:0,L:0};days.forEach(function(d){c[db.records[d][s.roll]]++;});
+var doc=new jspdf.jsPDF(),y=pdfHeader(doc,'Student Attendance Record');
+var base={theme:'grid',margin:{left:14,right:14,bottom:28},styles:{fontSize:10,cellPadding:2.5},headStyles:{fillColor:[10,52,41],textColor:[244,197,90]}};
+function table(o){doc.autoTable(Object.assign({},base,o));y=doc.lastAutoTable.finalY+6;}
+table({startY:y,body:[['Name',s.name],['Roll Number',String(s.roll)],['Father Name',s.father||'-'],['WhatsApp',s.phone||'-']].concat((s.extra||[]).map(function(x){return [x.label,x.value];})).concat([['Period',a+' to '+b]]),columnStyles:{0:{fontStyle:'bold',cellWidth:45}}});
+table({startY:y,head:[['Total Days','Present','Absent','Leave','Attendance']],body:[[days.length,c.P,c.A,c.L,Math.round(c.P*100/days.length)+'%']],styles:{fontSize:10,halign:'center'}});
+table({startY:y,head:[['Sr','Date','Status']],body:days.map(function(d,n){return [n+1,d,words[db.records[d][s.roll]]];})});
+pdfFooter(doc);doc.save('Student-'+s.roll+'-'+a+'-to-'+b+'.pdf');close();toast('PDF downloaded');};
+})();
+</script>
 </body>
 </html>
