@@ -110,14 +110,14 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){retur
 function localDate(){var d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
 function infoHtml(){var s=db.setup;return '<b>College:</b> '+esc(s.college)+'<br><b>Department:</b> '+esc(s.dept)+'<br><b>Class / Semester:</b> '+esc(s.cls)+'<br><b>Subject:</b> '+esc(s.subject)+'<br><b>Teacher:</b> '+esc(s.teacher);}
 function resetForm(){editIndex=-1;['sName','sRoll','sFather','sPhone'].forEach(function(i){el(i).value='';});el('addBtn').textContent='Add Student';}
-function save(){try{localStorage.setItem('smartAttendanceFresh2',JSON.stringify(db));return true;}catch(e){alert('Data could not be saved on this device');return false;}}
+function save(){try{localStorage.setItem('smartAttendanceFresh2',JSON.stringify(db));return true;}catch(e){alert('Unable to save your data on this device. Please check available storage.');return false;}}
 function el(id){return document.getElementById(id);}
 function showScreen(id){var s=document.querySelectorAll('.screen');for(var i=0;i<s.length;i++){s[i].style.display='none';}var t=el(id);t.style.display='block';t.style.animation='none';void t.offsetWidth;t.style.animation='';window.scrollTo({top:0,behavior:'smooth'});}
 function afterLogin(){if(db.setup){openHome();}else{showScreen('setup');}}
 function logout(){showScreen('login');}
 function saveSetup(){
 if(!el('college').value.trim()||!el('dept').value.trim()||!el('cls').value.trim()||!el('subject').value.trim()||!el('teacher').value.trim()){
-alert('Please fill all fields first: College, Department, Class, Subject and Teacher Name');
+alert('Please complete all required fields: College, Department, Class, Subject and Teacher Name.');
 return;
 }
 db.setup={college:el('college').value.trim(),dept:el('dept').value.trim(),cls:el('cls').value.trim(),subject:el('subject').value.trim(),teacher:el('teacher').value.trim()};
@@ -131,7 +131,7 @@ function editProfile(){var s=db.setup||(((db.others||[])[0]||{}).setup)||{};['co
 function toggleAdd(){var f=el('addForm');var open=f.style.display=='block';resetForm();f.style.display=open?'none':'block';}
 function addStudent(){
 var st={name:el('sName').value.trim(),roll:el('sRoll').value.trim(),father:el('sFather').value.trim(),phone:el('sPhone').value.trim()};
-if(!st.name||!st.roll){alert('Student Name and Roll Number are required');return;}
+if(!st.name||!st.roll){alert('Student name and roll number are required.');return;}
 if(db.students.some(function(s,i){return i!==editIndex&&String(s.roll)===st.roll;})){alert('Roll Number '+st.roll+' already exists');return;}
 if(st.phone&&st.phone.replace(/[^0-9]/g,'').length<10){alert('Please enter a valid WhatsApp number');return;}
 if(editIndex>=0){var old=String(db.students[editIndex].roll);
@@ -560,7 +560,7 @@ appId:"1:450567769835:web:ad0d271c984c2daefbb8ae"
 });
 var auth=firebase.auth();
 var currentKey='smartAttendanceFresh2';
-save=function(){try{localStorage.setItem(currentKey,JSON.stringify(db));return true;}catch(e){alert('Data could not be saved on this device');return false;}};
+save=function(){try{localStorage.setItem(currentKey,JSON.stringify(db));return true;}catch(e){alert('Unable to save your data on this device. Please check available storage.');return false;}};
 afterLogin=function(){
 var provider=new firebase.auth.GoogleAuthProvider();
 auth.signInWithPopup(provider).catch(function(e){alert(e.message);});
@@ -570,7 +570,20 @@ auth.onAuthStateChanged(function(user){
 marks={};resetForm();el('addForm').style.display='none';
 if(user){
 currentKey='smartAttendance_'+user.uid;
-try{var s=localStorage.getItem(currentKey);db=s?JSON.parse(s):{setup:null,students:[],records:{}};}catch(e){db={setup:null,students:[],records:{}};}
+try{
+var s=localStorage.getItem(currentKey);
+if(s){db=JSON.parse(s);}
+else{
+var legacy=localStorage.getItem('smartAttendanceFresh2'),legacyData=null;
+try{legacyData=legacy?JSON.parse(legacy):null;}catch(legacyParseError){legacyData=null;}
+var legacyHasData=!!(legacyData&&(legacyData.setup||(Array.isArray(legacyData.others)&&legacyData.others.length)));
+if(legacyHasData){
+db=legacyData;
+localStorage.setItem(currentKey,JSON.stringify(db));
+localStorage.setItem(currentKey+'_legacyMigrated','1');
+}else{db={setup:null,students:[],records:{}};}
+}
+}catch(e){db={setup:null,students:[],records:{}};popup('Your saved data could not be loaded. Please do not clear app data. Check Backup and contact support before continuing.');}
 if(db.setup){openHome();}else{showScreen('setup');}
 }else{
 showScreen('login');
@@ -681,7 +694,7 @@ function set(x,v){try{localStorage.setItem(k(x),v);}catch(e){}}
 function stamp(){return +get('_t')||0;}
 function token(){return +localStorage.getItem('gdExp')>Date.now()?localStorage.getItem('gdTok'):null;}
 function hasData(){return !!(db.setup||(db.others&&db.others.length));}
-function friendly(e){var c=e.code||e.message||'';if(c==='api-off')return 'Google Drive API is turned off. Enable it in Google Cloud Console';if(!navigator.onLine||/network|Failed to fetch/i.test(c))return 'No internet connection';if(/popup-closed|cancelled-popup/.test(c))return 'Sign-in cancelled';if(/popup-blocked/.test(c))return 'Popup blocked. Please allow popups and try again';if(c==='403')return 'Drive permission denied. Sign in again and allow Drive access';if(c==='unauthorized-domain'||/unauthorized-domain/.test(c))return 'This website is not authorized in Firebase';return 'Backup or sign-in failed. Please try again';}
+function friendly(e){var c=e.code||e.message||'';if(c==='api-off')return 'Google Drive API is turned off. Enable it in Google Cloud Console';if(!navigator.onLine||/network|Failed to fetch/i.test(c))return 'No internet connection. Your data is saved on this device and will sync when you reconnect.';if(/popup-closed|cancelled-popup/.test(c))return 'Sign-in cancelled';if(/popup-blocked/.test(c))return 'Popup blocked. Please allow popups and try again';if(c==='403')return 'Drive permission denied. Sign in again and allow Drive access';if(c==='unauthorized-domain'||/unauthorized-domain/.test(c))return 'This website is not authorized in Firebase';return 'Unable to complete the backup or sign-in. Please check your connection and try again.';}
 window.busy=function(btn,fn){if(btn.disabled)return;btn.disabled=true;btn.classList.add('spin');Promise.resolve().then(fn).catch(fail).then(function(){btn.disabled=false;btn.classList.remove('spin');});};
 function fail(e){if(e.message==='401'||e.message==='403'){localStorage.removeItem('gdExp');showScreen('drivewhy');}else toast(friendly(e));info();}
 function spin(on){document.querySelectorAll('.google,.gbtn,#driveGo').forEach(function(b){b.disabled=on;b.classList.toggle('spin',on);});}
@@ -701,21 +714,21 @@ if(e.code==='auth/popup-blocked'){try{await auth.signInWithRedirect(p);}catch(x)
 if(id===attempt)toast(friendly(e));}
 finally{done_();release(id);}})();}
 window.addEventListener('pageshow',function(){attempt++;clearTimeout(releaseTimer);signing=false;spin(false);});
-window.connectDrive=function(){var u=me();if(!u||signing)return;if(!navigator.onLine){toast('No internet connection');return;}signing=true;spin(true);
+window.connectDrive=function(){var u=me();if(!u||signing)return;if(!navigator.onLine){toast('No internet connection. Your data is saved on this device and will sync when you reconnect.');return;}signing=true;spin(true);
 var p=new firebase.auth.GoogleAuthProvider();p.addScope(SCOPE);p.setCustomParameters({login_hint:u.email||''});
 u.reauthenticateWithPopup(p).then(function(r){localStorage.setItem('gdTok',r.credential.accessToken);localStorage.setItem('gdExp',Date.now()+3300000);showScreen('backup');info();
 return read().then(function(x){if(x&&(!hasData()||x.updatedAt>stamp())){offer(x,'Backup found in Google Drive');return;}ready=true;info();if(!hasData()){toast('Drive connected');return;}if(!stamp())set('_t',Date.now());return upload().then(done);});})
 .catch(function(e){if(e.code==='auth/user-mismatch')toast('Please choose the same Google account');else if(/^auth\//.test(e.code||''))toast(friendly(e));else fail(e);}).then(function(){signing=false;spin(false);});};
 function call(url,opt){var t=token();if(!t)return Promise.reject(new Error('401'));opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers);return fetch(url,opt).then(function(r){if(!r.ok)return r.text().then(function(t){if(r.status===403&&/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(t))throw new Error('api-off');throw new Error(String(r.status));});return r;});}
-function find(){return call(API+'?spaces=appDataFolder&fields=files(id)&q='+encodeURIComponent("name='"+NAME+"'")).then(function(r){return r.json();}).then(function(j){return j.files[0];});}
+function find(){return call(API+'?spaces=appDataFolder&fields=files(id)&q='+encodeURIComponent("name='"+NAME+"'")).then(function(r){return r.json();}).then(function(j){return j&&Array.isArray(j.files)?j.files[0]||null:null;});}
 function read(){return find().then(function(f){return f?call(API+'/'+f.id+'?alt=media').then(function(r){return r.json();}):null;});}
 function pack(){return JSON.stringify({app:'smart-attendance',updatedAt:stamp(),settings:{backupFrequency:get('_freq')||''},data:db});}
 function upload(){var u=me();chain=chain.catch(function(){}).then(function(){if(!u||me()!==u)return;var body=pack(),sent=stamp();return find().then(function(f){var up='https://www.googleapis.com/upload/drive/v3/files';
 if(f)return call(up+'/'+f.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:body});
 var b='sa_boundary',m='--'+b+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify({name:NAME,parents:['appDataFolder']})+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--';
 return call(up+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:m});}).then(function(){set('_last',Date.now());if(stamp()===sent)set('_pend','');info();});});return chain;}
-function valid(d){function ok(c){return c&&Array.isArray(c.students)&&c.records&&typeof c.records==='object';}return ok(d)&&(d.others||[]).every(ok);}
-function apply(x){if(!x||!valid(x.data))throw new Error('bad file');db=x.data;marks={};cur=0;resetForm();localSave();set('_t',x.updatedAt||Date.now());if(db.setup)openHome();else showScreen('setup');toast('Backup restored');}
+function valid(d){function ok(c){return !!(c&&typeof c==='object'&&!Array.isArray(c)&&Array.isArray(c.students)&&c.records&&typeof c.records==='object'&&!Array.isArray(c.records));}return ok(d)&&(!('others' in d)||(Array.isArray(d.others)&&d.others.every(ok)));}
+function apply(x){if(!x||!valid(x.data))throw new Error('bad file');try{if(db&&(db.setup||(db.others&&db.others.length)))localStorage.setItem(currentKey+'_recovery',JSON.stringify({savedAt:Date.now(),reason:'Before Google Drive restore',data:db}));}catch(recoveryError){throw new Error('Could not create a safety copy on this device. Restore was cancelled to protect your current data.');}db=x.data;marks={};cur=0;resetForm();localSave();set('_t',x.updatedAt||Date.now());if(db.setup)openHome();else showScreen('setup');toast('Backup restored');}
 function freq(){return get('_freq')||'';}
 function due(){var f=freq(),gap=f==='day'?864e5:f==='week'?6048e5:0;return gap&&Date.now()-(+get('_last'))>=gap;}
 function check(){var u=me();if(!u||!token())return Promise.resolve();return read().then(function(x){if(me()!==u)return;info();
@@ -726,11 +739,11 @@ function later(){clearTimeout(timer);timer=setTimeout(function(){var f=freq();if
 if(!navigator.onLine)return;if(!token())return;if(ready)upload().catch(fail);else check();},1500);}
 save=function(){var ok=localSave();if(ok&&me()){set('_t',Date.now());set('_pend','1');later();}return ok;};
 window.addEventListener('online',function(){if(me()&&get('_pend'))later();});
-function info(){var u=me(),last=+get('_last');el('bkInfo').innerHTML='<b>Backup:</b> '+(u&&token()&&get('_freq')!=='never'?'On':'Off')+'<br><b>Last backup:</b> '+(last?esc(new Date(last).toLocaleString()):'Never'); }
+function info(){var u=me(),last=+get('_last'),f=get('_freq')||'',state=!u?'Sign in required':!token()?'Reconnect Google Drive':f==='day'?'Automatic (daily)':f==='week'?'Automatic (weekly)':f==='never'?'Off':'Automatic after changes';el('bkInfo').innerHTML='<b>Google Drive backup:</b> '+state+'<br><b>Firebase cloud sync:</b> '+(u?'Automatic':'Sign in required')+'<br><b>Last Drive backup:</b> '+(last?esc(new Date(last).toLocaleString()):'Never'); }
 window.bkSignIn=function(){if(need())info();};
 window.showBackup=function(){if(me()&&!token()){showScreen('drivewhy');return;}info();showScreen('backup');};
 function done(){toast('✓ Backup saved');info();}
-function need(){if(!navigator.onLine){toast('No internet connection');return false;}if(!me()||!token()){showScreen('drivewhy');return false;}return true;}
+function need(){if(!navigator.onLine){toast('No internet connection. Your data is saved on this device and will sync when you reconnect.');return false;}if(!me()||!token()){showScreen('drivewhy');return false;}return true;}
 function run(){if(!need())return;if(!hasData()){toast('Nothing to back up yet');return;}
 var b=document.querySelector('#backup .bk');if(b.disabled)return;
 busy(b,function(){return read().then(function(x){function go(){ready=true;if(!stamp())set('_t',Date.now());return upload().then(done);}
@@ -766,7 +779,7 @@ if(fb){
 if(location.protocol.indexOf('http')!==0){afterLogin=function(){toast('Sign-in only works from your website link. Please open the app there.');};}
 else{afterLogin=signIn;logout=function(){clearTimeout(timer);localStorage.removeItem('gdTok');localStorage.removeItem('gdExp');localStorage.removeItem('saLastUid');firebase.auth().signOut().catch(function(e){toast(friendly(e));});};}
 firebase.auth().onAuthStateChanged(function(u){ready=false;clearTimeout(timer);if(u){localStorage.setItem('saLastUid',u.uid);if(db.setup)openHome();info();if(!signing&&token())check();else if(due())choose('Your Drive backup is due. Back up now?',[['Back up',function(){showScreen('drivewhy');}],['Not now']]);}});
-}else{afterLogin=function(){toast('No internet connection. Connect and open the app again.');};var id=localStorage.getItem('saLastUid');if(id){currentKey='smartAttendance_'+id;try{db=JSON.parse(localStorage.getItem(currentKey))||db;}catch(e){}afterLogin=function(){if(db.setup)openHome();else showScreen('setup');};afterLogin();}}
+}else{afterLogin=function(){toast('No internet connection. Your data is saved on this device and will sync when you reconnect.. Connect and open the app again.');};var id=localStorage.getItem('saLastUid');if(id){currentKey='smartAttendance_'+id;try{db=JSON.parse(localStorage.getItem(currentKey))||db;}catch(e){}afterLogin=function(){if(db.setup)openHome();else showScreen('setup');};afterLogin();}}
 })();
 </script>
 <script>
@@ -787,7 +800,7 @@ function push(tell){if(!user)return;pend('1');if(!ready){if(tell)toast(LATER);pu
 var sent=stamp(),key=currentKey,done=false,wait;
 if(tell){if(!navigator.onLine)toast(LATER);else wait=setTimeout(function(){if(!done)toast(LATER);},6000);}
 savePhotos(ref()).then(function(){return ref().set({json:JSON.stringify(db,noPhoto),updatedAt:sent});}).then(function(){done=true;clearTimeout(wait);if(currentKey===key&&stamp()===sent)pend('');}).catch(function(){done=true;clearTimeout(wait);if(tell)toast(LATER);});}
-function take(c){var before=db;db=JSON.parse(c.json);keepPhotos(before,db);setTimeout(function(){loadPhotos(ref());},0);marks={};resetForm();localSave();localStorage.setItem(currentKey+'_t',c.updatedAt);ready=true;pend('');if(window.refreshPage)refreshPage();}
+function take(c){var before=db;/* Keep a recovery copy before accepting newer cloud data, so an unexpected sync conflict never destroys the phone's last local version. */try{if(has())localStorage.setItem(currentKey+'_recovery',JSON.stringify({savedAt:Date.now(),reason:'Before cloud restore',data:before}));}catch(recoveryError){}db=JSON.parse(c.json);keepPhotos(before,db);setTimeout(function(){loadPhotos(ref());},0);marks={};resetForm();localSave();localStorage.setItem(currentKey+'_t',c.updatedAt);ready=true;pend('');if(window.refreshPage)refreshPage();}
 function pull(){var u=user;if(!u||!firebase.firestore||busyPull)return;busyPull=true;ref().get({source:'server'}).then(function(d){busyPull=false;if(user!==u)return;var c=d.exists&&d.data(),cloud=null;
 try{cloud=c&&JSON.parse(c.json);}catch(e){}
 if(!filled(cloud)){ready=true;push();return;}
@@ -798,7 +811,7 @@ function retry(){if(!user||!navigator.onLine)return;if(!ready)pull();else if(loc
 setInterval(retry,20000);
 ['saveSetup','doneAttendance'].forEach(function(n){var original=window[n];window[n]=function(){justSaved=true;return original.apply(this,arguments);};});
 var screenBeforeSave=showScreen;showScreen=function(id){screenBeforeSave(id);justSaved=false;};
-save=function(){var ok=localSave();if(ok&&user){var tell=justSaved;justSaved=false;push(tell);}return ok;};
+save=function(){/* localSave is the Drive-aware save wrapper: it writes localStorage and queues Drive backup when permission is active. Keep this call so the Firestore sync below never bypasses Drive backup. */var ok=localSave();if(ok&&user){var tell=justSaved;justSaved=false;push(tell);}return ok;};
 firebase.auth().onAuthStateChanged(function(u){user=null;ready=false;if(!u)return;
 user=u;had=has();busyPull=false;
 if(!db.setup){['college','dept','cls','subject','teacher'].forEach(function(i){el(i).value='';});}
@@ -1611,7 +1624,7 @@ window.addStudent=function(){var raw=el('sPhone').value.trim(),local=cleanLocal(
 if(raw&&(local.length<6||local.length>14)){toast('Please enter a correct WhatsApp number.');return;}
 var extra=Array.prototype.map.call(extras.children,function(r){var i=r.querySelectorAll('input');return {label:i[0].value.trim()||'Detail',value:i[1].value.trim()};}).filter(function(x){return x.value;});
 var st=Object.assign({},editIndex>=0?db.students[editIndex]:{},{name:el('sName').value.trim(),roll:el('sRoll').value.trim(),father:el('sFather').value.trim(),phone:full,extra:extra,gender:el('sGender').value,photo:window.formPhoto||'',photoId:window.formPhoto?(window.formPhotoId||'p'+Date.now()):''});
-if(!st.name||!st.roll){toast('Student Name and Roll Number are required');return;}
+if(!st.name||!st.roll){toast('Student name and roll number are required.');return;}
 if(db.students.some(function(x,i){return i!==editIndex&&String(x.roll)===st.roll;})){toast('Roll Number '+st.roll+' already exists');return;}
 if(editIndex>=0){var old=String(db.students[editIndex].roll);if(old!==st.roll){for(var d in db.records){var r=db.records[d];if(r&&old in r){r[st.roll]=r[old];delete r[old];}}}db.students[editIndex]=st;}else db.students.push(st);
 db.students.sort(function(a,b){return String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true});});
