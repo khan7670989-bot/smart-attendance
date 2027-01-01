@@ -149,7 +149,7 @@ function counts(){var p=0,a=0,l=0;for(var k in marks){if(marks[k]=='P')p++;if(ma
 function renderCur(){var s=db.students[cur];el('progress').textContent='Student '+(cur+1)+' of '+db.students.length;el('barFill').style.width=((cur+1)/db.students.length*100)+'%';el('curRoll').textContent=s.roll;el('curName').textContent=s.name;el('curFather').textContent=s.father;var m=marks[s.roll];el('curStatus').textContent=m?'Marked: '+({P:'Present',A:'Absent',L:'Leave'})[m]:'';el('liveCount').textContent=counts();}
 function mark(m){marks[db.students[cur].roll]=m;if(cur<db.students.length-1){cur++;renderCur();}else{showFinish();}}
 function prevStudent(){if(cur>0){cur--;renderCur();}}
-function showFinish(){el('sumCount').textContent=el('attDate').value+' | '+counts();var h='';for(var i=0;i<db.students.length;i++){var s=db.students[i];var m=marks[s.roll]||'-';h+='<div class="row"><div class="roll">'+esc(s.roll)+'</div><div>'+esc(s.name)+'</div><b style="margin-left:auto">'+m+'</b>';if(m=='A'&&s.phone){h+='<button class="del" style="background:#25d366" onclick="whatsapp('+i+')">WhatsApp</button>';}h+='</div>';}el('sumList').innerHTML=h;showScreen('finish');}
+function showFinish(){el('sumCount').textContent=el('attDate').value+' | '+counts();var h='';for(var i=0;i<db.students.length;i++){var s=db.students[i];var m=marks[s.roll]||'-';h+='<div class="row"><div>'+esc(s.name)+'<br><small>'+esc(s.father||'-')+'</small></div><div class="roll">'+esc(s.roll)+'</div><b style="margin-left:auto">'+m+'</b>';if(m=='A'&&s.phone){h+='<button class="del" style="background:#25d366" onclick="whatsapp('+i+')">WhatsApp</button>';}h+='</div>';}el('sumList').innerHTML=h;showScreen('finish');}
 function waNumber(phone){var n=String(phone).replace(/[^0-9]/g,'');if(n.slice(0,2)=='00'){return n.slice(2);}if(n.charAt(0)=='0'){return COUNTRY_CODE+n.slice(1);}if(n.length==10){return COUNTRY_CODE+n;}return n;}
 function whatsapp(i){var s=db.students[i];window.open('https://wa.me/'+waNumber(s.phone)+'?text='+encodeURIComponent('Assalam o Alaikum, '+s.name+' was absent in '+db.setup.subject+' class. Date: '+el('attDate').value));}
 function waStudent(i,pc){var s=db.students[i];var msg='Assalam o Alaikum '+s.name+', your attendance in '+db.setup.subject+' is '+pc+'%.'+(pc<75?' Please attend classes regularly.':'')+' - '+db.setup.teacher;window.open('https://wa.me/'+waNumber(s.phone)+'?text='+encodeURIComponent(msg));}
@@ -167,7 +167,7 @@ var s=db.students[i];var m=data[s.roll]||'-';
 if(m=='P')p++;if(m=='A')a++;if(m=='L')l++;
 var label=m=='P'?'Present':m=='A'?'Absent':m=='L'?'Leave':'Not Marked';
 var color=m=='P'?'#22c55e':m=='A'?'#ef4444':m=='L'?'#fbbf24':'#bcd2ff';
-h+='<tr><td>'+esc(s.roll)+'</td><td class="name">'+esc(s.name)+'</td><td class="name">'+esc(s.father)+'</td><td style="color:'+color+';font-weight:bold">'+label+'</td></tr>';
+h+='<tr><td class="name">'+esc(s.name)+'</td><td class="name">'+esc(s.father)+'</td><td>'+esc(s.roll)+'</td><td style="color:'+color+';font-weight:bold">'+label+'</td></tr>';
 }
 el('todayDate').textContent='Date: '+today;
 el('todayCount').textContent=db.records[today]?(p+' Present - '+a+' Absent - '+l+' Leave'):'Attendance not taken today';
@@ -461,7 +461,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <p class="sub" id="todayCount"></p>
 <div class="sheet">
 <table>
-<thead><tr><th>Roll</th><th>Name</th><th>Father Name</th><th>Status</th></tr></thead>
+<thead><tr><th>Name</th><th>Father Name</th><th>Roll Number</th><th>Status</th></tr></thead>
 <tbody id="todayBody"></tbody>
 </table>
 </div>
@@ -478,8 +478,8 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <button class="green" onclick="toggleAdd()">+ Add Student</button>
 <div id="addForm" style="display:none">
 <label>Student Name</label><input id="sName">
-<label>Roll Number</label><input id="sRoll">
 <label>Father Name</label><input id="sFather">
+<label>Roll Number</label><input id="sRoll">
 <label>WhatsApp Number</label><input id="sPhone" placeholder="+92 3XX XXXXXXX" type="tel" inputmode="tel">
 <button id="addBtn" onclick="addStudent()">Add Student</button>
 </div>
@@ -499,8 +499,8 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <p class="sub" id="progress"></p>
 <div class="bar"><div id="barFill"></div></div>
 <div class="card big">
-<div class="roll" id="curRoll"></div>
 <h2 id="curName"></h2><p style="color:#bcd2ff" id="curFather"></p>
+<div class="roll" id="curRoll"></div>
 <p class="sub" id="curStatus"></p>
 <div class="pal">
 <button class="p" onclick="mark('P')">P<br>Present</button>
@@ -627,10 +627,10 @@ var reportPdf=makePdf;
 printToday=function(){
 if(!window.jspdf){popup('PDF ke liye internet on karke app dobara kholein');return;}
 var s=db.setup,day=localDate(),data=db.records[day]||{},names={P:'Present',A:'Absent',L:'Leave'},c={P:0,A:0,L:0};
-var rows=db.students.map(function(st,i){var m=data[st.roll];if(m)c[m]++;return [i+1,st.roll,st.name,st.father||'-',st.phone||'-',names[m]||'Not Marked'];});
+var rows=db.students.map(function(st,i){var m=data[st.roll];if(m)c[m]++;return [i+1,st.name,st.father||'-',st.roll,st.phone||'-',names[m]||'Not Marked'];});
 var doc=new jspdf.jsPDF(),W=doc.internal.pageSize.getWidth();
 doc.lastAutoTable={finalY:pdfHeader(doc,'Daily Attendance Sheet - '+day)-6};
-doc.autoTable(Object.assign({},grid,{startY:doc.lastAutoTable.finalY+6,head:[['Sr','Roll No','Student Name','Father Name','WhatsApp','Status']],body:rows,columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'center',cellWidth:20},5:{halign:'center',cellWidth:26}},
+doc.autoTable(Object.assign({},grid,{startY:doc.lastAutoTable.finalY+6,head:[['Sr','Student Name','Father Name','Roll No','WhatsApp','Status']],body:rows,columnStyles:{0:{halign:'center',cellWidth:12},3:{halign:'center',cellWidth:20},5:{halign:'center',cellWidth:26}},
 didParseCell:function(d){if(d.section==='body'&&d.column.index===5){d.cell.styles.fontStyle='bold';d.cell.styles.textColor={Present:[13,122,46],Absent:[180,30,45],Leave:[160,110,0]}[d.cell.raw]||[90,90,90];}}}));
 doc.autoTable(Object.assign({},grid,{startY:doc.lastAutoTable.finalY+6,head:[['Total Students','Present','Absent','Leave']],body:[[rows.length,c.P,c.A,c.L]],bodyStyles:{halign:'center',fontStyle:'bold'}}));
 pdfFooter(doc);doc.save('attendance-'+day+'.pdf');};
@@ -652,7 +652,7 @@ el('classList').innerHTML=row(db.setup,db.students.length,'<b style="color:var(-
 <div id="gate"><div><h2>Sign in to continue</h2><button class="gbtn" onclick="el('gate').style.display='none';afterLogin()"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="22" height="22" onerror="this.outerHTML='<b>G</b>'"> Sign in with Google</button><button class="grey" onclick="el('gate').style.display='none'">Cancel</button></div></div>
 <script>
 function askSignIn(){el('gate').style.display='flex';}
-function demo(kind){var d={Mark:[['Roll','Name','Status'],['1','Ali (Demo)','Present'],['2','Ahmed (Demo)','Absent'],['3','Sara (Demo)','Leave']],Record:[['Roll','Name','Father'],['1','Ali (Demo)','Aslam'],['2','Ahmed (Demo)','Karim']],Report:[['Name','Present','Absent','%'],['Ali (Demo)','22','2','92'],['Ahmed (Demo)','18','6','75']]}[kind];
+function demo(kind){var d={Mark:[['Name','Father','Roll','Status'],['Ali (Demo)','Aslam','1','Present'],['Ahmed (Demo)','Karim','2','Absent'],['Sara (Demo)','Rafiq','3','Leave']],Record:[['Name','Father','Roll'],['Ali (Demo)','Aslam','1'],['Ahmed (Demo)','Karim','2']],Report:[['Name','Father','Roll','Present','Absent','%'],['Ali (Demo)','Aslam','1','22','2','92'],['Ahmed (Demo)','Karim','2','18','6','75']]}[kind];
 el('demoTitle').textContent=kind;el('demoTable').innerHTML=d.map(function(r,i){var t=i?'td':'th';return '<tr>'+r.map(function(c){return '<'+t+'>'+c+'</'+t+'>';}).join('')+'</tr>';}).join('');
 el('demoBtn').textContent={Mark:'✓ Take Attendance',Record:'+ Add Student',Report:'⬇ Download PDF'}[kind];showScreen('demo');}
 window.addEventListener('load',function(){setTimeout(fitLogin,500);});
@@ -782,8 +782,8 @@ function filled(d){return !!(d&&(d.setup||(d.others&&d.others.length)));}
 function push(tell){if(!user)return;pend('1');if(!ready){if(tell)toast(LATER);pull();return;}if(!has())return;if(!stamp())localStorage.setItem(currentKey+'_t',Date.now());
 var sent=stamp(),key=currentKey,done=false,wait;
 if(tell){if(!navigator.onLine)toast(LATER);else wait=setTimeout(function(){if(!done)toast(LATER);},6000);}
-ref().set({json:JSON.stringify(db),updatedAt:sent}).then(function(){done=true;clearTimeout(wait);if(currentKey===key&&stamp()===sent)pend('');}).catch(function(){done=true;clearTimeout(wait);if(tell)toast(LATER);});}
-function take(c){db=JSON.parse(c.json);marks={};resetForm();localSave();localStorage.setItem(currentKey+'_t',c.updatedAt);ready=true;pend('');if(window.refreshPage)refreshPage();}
+savePhotos(ref()).then(function(){return ref().set({json:JSON.stringify(db,noPhoto),updatedAt:sent});}).then(function(){done=true;clearTimeout(wait);if(currentKey===key&&stamp()===sent)pend('');}).catch(function(){done=true;clearTimeout(wait);if(tell)toast(LATER);});}
+function take(c){var before=db;db=JSON.parse(c.json);keepPhotos(before,db);setTimeout(function(){loadPhotos(ref());},0);marks={};resetForm();localSave();localStorage.setItem(currentKey+'_t',c.updatedAt);ready=true;pend('');if(window.refreshPage)refreshPage();}
 function pull(){var u=user;if(!u||!firebase.firestore||busyPull)return;busyPull=true;ref().get({source:'server'}).then(function(d){busyPull=false;if(user!==u)return;var c=d.exists&&d.data(),cloud=null;
 try{cloud=c&&JSON.parse(c.json);}catch(e){}
 if(!filled(cloud)){ready=true;push();return;}
@@ -962,18 +962,18 @@ var a=el('repFrom').value,b=el('repTo').value;return {label:a+' to '+b,bad:!a||!
 function emptyText(r){var all=saved();if(r.bad)return 'Please choose a valid From and To date.';if(!db.students.length)return 'No students yet. Add students first.';if(!all.length)return noData();return noData();}
 function tally(st,days){var c={P:0,A:0,L:0};days.forEach(function(d){var m=db.records[d][st.roll];if(m)c[m]++;});var n=c.P+c.A+c.L;c.pc=n?Math.round(c.P*100/n)+'%':'-';return c;}
 buildReport=function(){var r=range(),ok=!r.bad&&r.days.length&&db.students.length;paint('repInfo');el('repEmpty').textContent=ok?'':emptyText(r);el('repBox').style.display=ok?'':'none';if(!ok)return;
-el('repHead').innerHTML='<tr><th>Roll</th><th>Name</th><th>P</th><th>A</th><th>L</th><th>%</th></tr>';
-el('repBody').innerHTML=db.students.map(function(s){var c=tally(s,r.days);return '<tr><td>'+esc(s.roll)+'</td><td>'+esc(s.name)+'</td><td>'+c.P+'</td><td>'+c.A+'</td><td>'+c.L+'</td><td>'+c.pc+'</td></tr>';}).join('');};
+el('repHead').innerHTML='<tr><th>Name</th><th>Father Name</th><th>Roll</th><th>P</th><th>A</th><th>L</th><th>%</th></tr>';
+el('repBody').innerHTML=db.students.map(function(s){var c=tally(s,r.days);return '<tr><td>'+esc(s.name)+'</td><td>'+esc(s.father||'-')+'</td><td>'+esc(s.roll)+'</td><td>'+c.P+'</td><td>'+c.A+'</td><td>'+c.L+'</td><td>'+c.pc+'</td></tr>';}).join('');};
 window.setMode=function(m){mode=m;el('segM').className=m==='m'?'on':'';el('segR').className=m==='r'?'on':'';el('byMonth').style.display=m==='m'?'':'none';el('byRange').style.display=m==='r'?'':'none';buildReport();};
 showReport=function(){if(!has())return;el('repMonth').value=localDate().slice(0,7);el('repFrom').value=localDate().slice(0,8)+'01';el('repTo').value=localDate();showScreen('report');setMode('m');};
 function makeDoc(r){var s=db.setup,doc=new jspdf.jsPDF({orientation:'landscape'}),W=doc.internal.pageSize.getWidth(),sum={P:0,A:0,L:0};
-var rows=db.students.map(function(st){var c=tally(st,r.days);sum.P+=c.P;sum.A+=c.A;sum.L+=c.L;return [st.roll,st.name,c.P,c.A,c.L,c.pc];});
+var rows=db.students.map(function(st){var c=tally(st,r.days);sum.P+=c.P;sum.A+=c.A;sum.L+=c.L;return [st.name,st.father||'-',st.roll,c.P,c.A,c.L,c.pc];});
 doc.lastAutoTable={finalY:pdfHeader(doc,'Attendance Report: '+r.label)-7};
 var base={theme:'grid',margin:{left:14,right:14,bottom:28},styles:{fontSize:9,halign:'center'},headStyles:{fillColor:[10,52,41],textColor:[244,197,90]}};
 function table(o){doc.autoTable(Object.assign({},base,{startY:doc.lastAutoTable?doc.lastAutoTable.finalY+7:34},o));}
 table({body:[['Days taken',r.days.length,'Students',rows.length],['Total present',sum.P,'Total absent',sum.A],['Total leave',sum.L,'','']]});
-table({head:[['Roll','Student Name','Present','Absent','Leave','Attendance']],body:rows,columnStyles:{1:{halign:'left'}}});
-for(var i=0;i<r.days.length;i+=15){(function(days){table({head:[['Roll','Name'].concat(days.map(function(d){return d.slice(8)+'/'+d.slice(5,7);}))],body:db.students.map(function(st){return [st.roll,st.name].concat(days.map(function(d){return db.records[d][st.roll]||'-';}));}),styles:{fontSize:8,halign:'center',cellPadding:1.5}});})(r.days.slice(i,i+15));}
+table({head:[['Student Name','Father Name','Roll','Present','Absent','Leave','Attendance']],body:rows,columnStyles:{0:{halign:'left'},1:{halign:'left'}}});
+for(var i=0;i<r.days.length;i+=15){(function(days){table({head:[['Name','Father Name','Roll'].concat(days.map(function(d){return d.slice(8)+'/'+d.slice(5,7);}))],body:db.students.map(function(st){return [st.name,st.father||'-',st.roll].concat(days.map(function(d){return db.records[d][st.roll]||'-';}));}),styles:{fontSize:8,halign:'center',cellPadding:1.5}});})(r.days.slice(i,i+15));}
 pdfFooter(doc);return doc;}
 window.getReport=function(btn,share){var r=range();if(r.bad||!db.students.length){buildReport();toast(emptyText(r));return;}if(!r.days.length){buildReport();showNoData();return;}if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
 var name='Attendance-'+r.label.replace(/ /g,'-')+'.pdf';
@@ -1172,7 +1172,7 @@ if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebas
       var rows = students.map(function (student) {
         var mark = record[String(student.roll)];
         if (labels[mark]) counts[mark]++;
-        return [String(student.roll == null ? '' : student.roll), String(student.name || ''), labels[mark] || 'Not Marked'];
+        return [String(student.name || ''), String(student.father || '-'), String(student.roll == null ? '' : student.roll), labels[mark] || 'Not Marked'];
       });
 
       /* Header: college, department, class/teacher, then report title. */
@@ -1235,7 +1235,7 @@ if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebas
       /* One student table; autoTable repeats only its heading on later pages. */
       doc.autoTable({
         startY: 78,
-        head: [['Roll', 'Name', 'Status']],
+        head: [['Name', 'Father Name', 'Roll', 'Status']],
         body: rows,
         theme: 'grid',
         margin: { left: left, right: left, top: 10, bottom: 23 },
@@ -1258,9 +1258,10 @@ if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebas
         },
         alternateRowStyles: { fillColor: [248, 250, 248] },
         columnStyles: {
-          0: { cellWidth: 28, halign: 'center' },
+          0: { halign: 'left' },
           1: { halign: 'left' },
-          2: { cellWidth: 42, halign: 'center', fontStyle: 'bold' }
+          2: { cellWidth: 24, halign: 'center' },
+          3: { cellWidth: 42, halign: 'center', fontStyle: 'bold' }
         },
         didParseCell: function (data) {
           if (data.section !== 'body' || data.column.index !== 2) return;
@@ -1605,7 +1606,7 @@ var n=parseStored(st.phone||'');if(st.phone){var c=countryRows.find(function(x){
 window.addStudent=function(){var raw=el('sPhone').value.trim(),local=cleanLocal(raw,country.code),full=local?'+'+country.code+local:'';
 if(raw&&(local.length<6||local.length>14)){toast('Please enter a correct WhatsApp number.');return;}
 var extra=Array.prototype.map.call(extras.children,function(r){var i=r.querySelectorAll('input');return {label:i[0].value.trim()||'Detail',value:i[1].value.trim()};}).filter(function(x){return x.value;});
-var st=Object.assign({},editIndex>=0?db.students[editIndex]:{},{name:el('sName').value.trim(),roll:el('sRoll').value.trim(),father:el('sFather').value.trim(),phone:full,extra:extra});
+var st=Object.assign({},editIndex>=0?db.students[editIndex]:{},{name:el('sName').value.trim(),roll:el('sRoll').value.trim(),father:el('sFather').value.trim(),phone:full,extra:extra,gender:el('sGender').value,photo:window.formPhoto||'',photoId:window.formPhoto?(window.formPhotoId||'p'+Date.now()):''});
 if(!st.name||!st.roll){toast('Student Name and Roll Number are required');return;}
 if(db.students.some(function(x,i){return i!==editIndex&&String(x.roll)===st.roll;})){toast('Roll Number '+st.roll+' already exists');return;}
 if(editIndex>=0){var old=String(db.students[editIndex].roll);if(old!==st.roll){for(var d in db.records){var r=db.records[d];if(r&&old in r){r[st.roll]=r[old];delete r[old];}}}db.students[editIndex]=st;}else db.students.push(st);
@@ -1613,21 +1614,19 @@ db.students.sort(function(a,b){return String(a.roll).localeCompare(String(b.roll
 if(save()){resetForm();el('addForm').style.display='none';showRecord();}};
 /* saved students */
 var card=el('record').querySelector('.card'),back=card.querySelector('.backBtn');
-var tools=document.createElement('div');tools.innerHTML='<div class="stTotal"></div><input type="search" id="stSearch" placeholder="Search name, roll, father or number"><div id="stList"></div><button type="button" id="stPdf">⬇ Download Student Record</button>';card.insertBefore(tools,back);
+var tools=document.createElement('div');tools.innerHTML='<div class="stTotal"></div><input type="search" id="stSearch" placeholder="Search name, father, roll or number"><div id="stList"></div><button type="button" id="stPdf">⬇ Download Student Record</button>';card.insertBefore(tools,back);
 function line(k,v){return '<div class="stLine"><em>'+esc(k)+'</em><span>'+esc(v||'-')+'</span></div>';}
 function render(){var q=el('stSearch').value.trim().toLowerCase(),out='';tools.querySelector('.stTotal').textContent='Total Students: '+db.students.length;
 db.students.forEach(function(s,i){if(q&&[s.name,s.roll,s.father,s.phone].join(' ').toLowerCase().indexOf(q)<0)return;var c={P:0,A:0,L:0};for(var d in db.records){var m=db.records[d][s.roll];if(m)c[m]++;}var t=c.P+c.A+c.L;
-out+='<div class="stCard"><button type="button" class="stDots" aria-label="Options for '+esc(s.name)+'" onclick="studentMenu('+i+')">⋮</button>'+line('Name',s.name)+line('Roll Number',s.roll)+line('Father Name',s.father)+
-(s.phone?'<div class="stLine"><em>WhatsApp</em><span><button type="button" class="stChat" onclick="studentMessage('+i+')">💬 '+esc(s.phone)+'</button></span></div>':line('WhatsApp',''))+
-(s.extra||[]).map(function(x){return line(x.label,x.value);}).join('')+line('Attendance','P '+c.P+' · A '+c.A+' · L '+c.L+(t?' · '+Math.round(c.P*100/t)+'%':''))+'</div>';});
+out+=studentCard(s,i,c);});
 el('stList').innerHTML=out||'<p class="empty">'+(db.students.length?'No student matches your search.':'No student added yet.')+'</p>';}
 el('stSearch').oninput=render;
 var show0=showScreen;showScreen=function(id){show0(id);if(id==='record'&&db.setup)render();};
 el('stPdf').onclick=function(){if(!db.students.length){popup('No student record added yet. Please add a student first, then download.');return;}if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
 var doc=new jspdf.jsPDF({orientation:'landscape'}),y=pdfHeader(doc,'Student Record');doc.setFontSize(10);doc.setTextColor(20);doc.text('Total Students: '+db.students.length,14,y);doc.text('Date: '+localDate(),doc.internal.pageSize.getWidth()-14,y,{align:'right'});
 doc.autoTable({startY:y+4,margin:{left:14,right:14,bottom:28},theme:'grid',headStyles:{fillColor:[10,52,41],textColor:[244,197,90]},alternateRowStyles:{fillColor:[248,245,232]},styles:{fontSize:9,cellPadding:2.5},
-head:[['Sr','Name','Roll Number','Father Name','WhatsApp Number','Subject','Extra Details']],body:db.students.map(function(s,i){var ex=s.extra||[],sub=ex.filter(function(x){return /^subject/i.test(x.label);}).map(function(x){return x.value;}).join(', ');
-return [i+1,s.name,s.roll,s.father||'-',s.phone||'-',sub||db.setup.subject,ex.filter(function(x){return !/^subject/i.test(x.label);}).map(function(x){return x.label+': '+x.value;}).join('\n')||'-'];})});
+head:[['Sr','Name','Father Name','Roll Number','WhatsApp Number','Subject','Extra Details']],body:db.students.map(function(s,i){var ex=s.extra||[],sub=ex.filter(function(x){return /^subject/i.test(x.label);}).map(function(x){return x.value;}).join(', ');
+return [i+1,s.name,s.father||'-',s.roll,s.phone||'-',sub||db.setup.subject,ex.filter(function(x){return !/^subject/i.test(x.label);}).map(function(x){return x.label+': '+x.value;}).join('\n')||'-'];})});
 pdfFooter(doc);doc.save('Student-Record-'+localDate()+'.pdf');toast('PDF downloaded');};
 var css=document.createElement('style');css.textContent='#record .sheet{display:none}.ccodeRow{display:flex;gap:8px}.ccodeRow input{flex:1;min-width:0}#record #sCode{width:auto;flex:none;margin:0;background:#052a21;color:var(--ivory);border:1px solid var(--line)}#record #addExtra{background:none;border:1px dashed var(--line);color:#a9d8c6;font-weight:normal}.exRow{display:grid;grid-template-columns:1fr 1.3fr auto;gap:6px;margin-top:8px}.exRow input{min-width:0;margin:0}#record .exRow button{width:44px;margin:0;padding:0}#stSearch{margin:8px 0}.stTotal{color:var(--gold);font-weight:bold;margin-top:12px}.stCard{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:10px 0;background:#04251a;text-align:left}.stLine{display:flex;gap:10px;padding:3px 0;font-size:14px}.stLine em{flex:0 0 105px;font-style:normal;color:#a9d8c6}.stLine span{flex:1;min-width:0;overflow-wrap:anywhere}.stBtns{display:flex;gap:8px;margin-top:8px}#record .stBtns button{flex:1;margin:0}#ccBox{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:18px;z-index:106}#ccBox>div{width:100%;max-width:360px;background:var(--card);border:2px solid var(--gold);border-radius:20px;padding:14px;text-align:center;color:var(--ivory)}#ccList{height:50vh;overflow-y:auto;margin:8px 0}#ccBox #ccList button{display:flex;justify-content:space-between;width:100%;margin:0;padding:10px;min-height:44px;background:none;color:var(--ivory);border:0;border-bottom:1px solid #f4c55a33;border-radius:0;font-weight:normal;text-align:left}';document.head.appendChild(css);
 if(el('record').style.display==='block')render();
@@ -1650,7 +1649,7 @@ if(el('record').style.display==='block')render();
 var current;
 function close(){el('stMsg').style.display='none';el('stDl').style.display='none';}
 ['stMsg','stDl'].forEach(function(id){el(id).addEventListener('click',function(e){if(e.target===this||e.target.hasAttribute('data-close'))close();});});
-window.studentMenu=function(i){var s=db.students[i];if(!s)return;choose(s.name+' (Roll '+s.roll+')',[['Edit',function(){editStudent(i);}],['Delete',function(){delStudent(i);}],['Download Student Record',function(){current=s;el('stDlName').textContent=s.name+' (Roll '+s.roll+')';el('stFrom').value='';el('stTo').value='';el('stDlErr').textContent='';el('stDl').style.display='flex';}],['Cancel']]);};
+window.studentMenu=function(i){var s=db.students[i];if(!s)return;choose(s.name+'\nFather: '+(s.father||'-')+'\nRoll: '+s.roll,[['Edit',function(){editStudent(i);}],['Delete',function(){delStudent(i);}],['Download Student Record',function(){current=s;el('stDlName').textContent=s.name+' · '+(s.father||'-')+' · Roll '+s.roll;el('stFrom').value='';el('stTo').value='';el('stDlErr').textContent='';el('stDl').style.display='flex';}],['Cancel']]);};
 window.studentMessage=function(i){var s=db.students[i];if(!s||!s.phone)return;if(current!==s)el('stMsgText').value='';current=s;el('stMsgTo').textContent='To: '+s.name+' · '+s.phone;el('stMsg').style.display='flex';};
 el('stMsgSend').onclick=function(){var text=el('stMsgText').value.trim();if(!text){toast('Please write a message first.');return;}window.open('https://wa.me/'+waNumber(current.phone)+'?text='+encodeURIComponent(text),'_blank','noopener');close();};
 el('stDlGo').onclick=function(){var s=current,a=el('stFrom').value,b=el('stTo').value,err=el('stDlErr');err.textContent='';
@@ -1664,10 +1663,71 @@ var words={P:'Present',A:'Absent',L:'Leave'},c={P:0,A:0,L:0};days.forEach(functi
 var doc=new jspdf.jsPDF(),y=pdfHeader(doc,'Student Attendance Record');
 var base={theme:'grid',margin:{left:14,right:14,bottom:28},styles:{fontSize:10,cellPadding:2.5},headStyles:{fillColor:[10,52,41],textColor:[244,197,90]}};
 function table(o){doc.autoTable(Object.assign({},base,o));y=doc.lastAutoTable.finalY+6;}
-table({startY:y,body:[['Name',s.name],['Roll Number',String(s.roll)],['Father Name',s.father||'-'],['WhatsApp',s.phone||'-']].concat((s.extra||[]).map(function(x){return [x.label,x.value];})).concat([['Period',a+' to '+b]]),columnStyles:{0:{fontStyle:'bold',cellWidth:45}}});
+table({startY:y,body:[['Name',s.name],['Father Name',s.father||'-'],['Roll Number',String(s.roll)],['WhatsApp',s.phone||'-']].concat((s.extra||[]).map(function(x){return [x.label,x.value];})).concat([['Period',a+' to '+b]]),columnStyles:{0:{fontStyle:'bold',cellWidth:45}}});
 table({startY:y,head:[['Total Days','Present','Absent','Leave','Attendance']],body:[[days.length,c.P,c.A,c.L,Math.round(c.P*100/days.length)+'%']],styles:{fontSize:10,halign:'center'}});
 table({startY:y,head:[['Sr','Date','Status']],body:days.map(function(d,n){return [n+1,d,words[db.records[d][s.roll]]];})});
 pdfFooter(doc);doc.save('Student-'+s.roll+'-'+a+'-to-'+b+'.pdf');close();toast('PDF downloaded');};
+})();
+</script>
+<script>
+function everyStudent(d){return [d].concat(d.others||[]).reduce(function(a,c){return a.concat(c.students||[]);},[]);}
+function noPhoto(k,v){return k==='photo'?undefined:v;}
+var sentPhotos={};
+function savePhotos(ref){return Promise.all(everyStudent(db).filter(function(s){return s.photo&&s.photoId&&!sentPhotos[ref.path+s.photoId];}).map(function(s){return ref.collection('photos').doc(s.photoId).set({data:s.photo}).then(function(){sentPhotos[ref.path+s.photoId]=1;});}));}
+function keepPhotos(from,to){var have={};everyStudent(from).forEach(function(s){if(s.photo)have[s.photoId]=s.photo;});everyStudent(to).forEach(function(s){if(!s.photo&&have[s.photoId])s.photo=have[s.photoId];});}
+function loadPhotos(ref){var target=db,key=currentKey;Promise.all(everyStudent(target).filter(function(s){return s.photoId&&!s.photo;}).map(function(s){return ref.collection('photos').doc(s.photoId).get().then(function(d){if(d.exists)s.photo=d.data().data;});})).then(function(){if(db!==target||currentKey!==key)return;try{localStorage.setItem(key,JSON.stringify(db));}catch(e){}if(el('record').style.display==='block')showRecord();}).catch(function(){});}
+</script>
+<div id="stDirect" class="stModal"><div><h2>Direct WhatsApp Message</h2><p>Write it once. Tap any student's number to send it.</p><textarea id="stDirectText" placeholder="Write your message here"></textarea><button type="button" class="green" id="stDirectSave">Save Message</button><button type="button" class="grey" data-x>Cancel</button></div></div>
+<style>
+#stDirectText{width:100%;min-height:120px;box-sizing:border-box;margin:8px 0;padding:10px;background:#052a21;color:var(--ivory);border:1px solid var(--line);font:inherit}
+#record .stCard{padding:12px 10px 0;border:2px solid var(--gold);border-radius:18px;background:linear-gradient(135deg,#0d5c36,#04251a 55%,#06361f);box-shadow:0 0 12px #f4c55a44}
+.stTop{display:flex;gap:8px;align-items:center}
+.stPhoto{flex:0 0 62px;width:62px;height:62px;border-radius:50%;border:3px solid var(--gold);overflow:hidden;background:#9fe0c4}
+.stPhoto img,.stPhoto svg{width:100%;height:100%;object-fit:cover;display:block}
+.stInfo{flex:1;min-width:0;border-left:1px solid #f4c55a55;padding-left:8px}
+.stInfo .stLine.stWa{grid-template-columns:15px auto minmax(0,1fr);gap:4px}
+.stInfo .stLine{display:grid;grid-template-columns:16px 78px 1fr;gap:5px;align-items:center;font-size:13px}
+.stInfo .stLine em{flex:none;font-size:12px}.stInfo .stLine b{overflow-wrap:anywhere;min-width:0}
+.stInfo svg{width:15px;height:15px;fill:var(--gold)}
+.stInfo .stFirst{padding-right:30px}
+#record .stChat{display:inline-flex;align-items:center;justify-self:start;max-width:100%;gap:3px;font-size:11.5px;padding:4px 6px;min-height:32px}
+#record .stChat svg{width:15px;height:15px;fill:#7dffb2}
+.stAtt{display:flex;justify-content:center;gap:10px;align-items:center;border-top:1px solid #f4c55a55;margin-top:10px;padding:9px 0;font-size:14px;flex-wrap:wrap}
+.stAtt i{font-style:normal;font-weight:bold}
+#record .stDots{top:6px;right:6px;width:36px;min-height:36px;border-radius:50%;background:#02170f}
+#photoRow{display:flex;gap:10px;align-items:center;margin:8px 0}#photoRow .stPhoto{flex-basis:60px;width:60px;height:60px}#record #photoRow button{flex:1;margin:0;padding:6px}
+#sGender{width:100%;min-height:46px;border-radius:12px;padding:8px;background:#052a21;color:var(--ivory);border:1px solid var(--line);font:inherit}
+</style>
+<script>
+(function(){
+var ic={name:'M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm-8 9c0-4 4-7 8-7s8 3 8 7z',father:'M9 11a4 4 0 100-8 4 4 0 000 8zm-7 10c0-4 3-7 7-7 2 0 4 1 5 2v5zm16 0l-3-3a2 2 0 013-2 2 2 0 013 2z',roll:'M9 3l-1 5H4v2h3.6l-.8 4H3v2h3.4l-1 5h2l1-5h4l-1 5h2l1-5H19v-2h-4.2l.8-4H20V8h-4l1-5h-2l-1 5h-4l1-5zm.6 7h4l-.8 4h-4z',chat:'M12 2a10 10 0 00-8.6 15L2 22l5.2-1.3A10 10 0 1012 2zm5 14c-.5 1.300-2.500 1.500-3.500 1.100-3-1.100-5.500-4-6.300-5.600-.6-1.300 0-3 1.300-3.500h1l1.200 2.800-.9 1.200c1 2 2.500 3.300 4.300 4l1-1.200 2.100 1z'};
+function svg(k){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ic[k]+'"/></svg>';}
+function avatarArt(g){var f=g==='F';return '<svg viewBox="0 0 80 80" aria-hidden="true">'+(f?'<path d="M18 38C16 14 30 8 40 8s24 6 22 30l4 26H14z" fill="#3b2418"/>':'')+'<path d="M12 80c2-18 14-24 28-24s26 6 28 24z" fill="'+(f?'#c2557a':'#fff')+'"/>'+(f?'':'<path d="M37 57h6l3 18-6 5-6-5z" fill="#14233d"/>')+'<rect x="34" y="45" width="12" height="13" fill="#f0b98e"/><ellipse cx="40" cy="33" rx="15" ry="18" fill="#f8c9a0"/><path d="'+(f?'M25 32c0-14 7-19 15-19s15 5 15 19c-9-1-17-5-20-11-2 5-5 9-10 11z':'M24 31c-2-16 8-21 17-21 11 0 18 8 15 22-2-6-3-9-5-11-8 3-18 2-23-2-2 3-3 7-4 12z')+'" fill="'+(f?'#3b2418':'#1b1b1f')+'"/></svg>';}
+function picture(photo,g){return photo&&/^data:image\//.test(photo)?'<img alt="" src="'+esc(photo)+'">':avatarArt(g);}
+function row(k,label,value,cls){return '<div class="stLine '+(cls||'')+'">'+svg(k)+'<em>'+label+':</em><b>'+value+'</b></div>';}
+window.studentCard=function(s,i,c){return '<div class="stCard"><button type="button" class="stDots" aria-label="Options for '+esc(s.name)+'" onclick="studentMenu('+i+')">⋮</button><div class="stTop"><div class="stPhoto">'+picture(s.photo,s.gender)+'</div><div class="stInfo">'+
+row('name','Name',esc(s.name),'stFirst')+row('father','Father Name',esc(s.father||'-'))+row('roll','Roll Number',esc(s.roll))+row('chat','WhatsApp',s.phone?'<button type="button" class="stChat" onclick="studentMessage('+i+')">'+svg('chat')+esc(s.phone)+'</button>':'-','stWa')+
+(s.extra||[]).map(function(x){return '<div class="stLine"><span></span><em>'+esc(x.label)+':</em><b>'+esc(x.value)+'</b></div>';}).join('')+
+'</div></div><div class="stAtt">📅 Attendance: <span><i style="color:#3ddc71">P</i> '+c.P+'</span> · <span><i style="color:#ff5563">A</i> '+c.A+'</span> · <span><i style="color:#ffe14d">L</i> '+c.L+'</span></div></div>';};
+/* gender and photo in the form */
+var box=document.createElement('div');box.innerHTML='<label for="sGender">Gender</label><select id="sGender"><option value="M">Male</option><option value="F">Female</option></select><label>Photo (optional)</label><div id="photoRow"><div class="stPhoto"></div><button type="button">Add / Change</button><button type="button" class="grey">Remove</button></div><input type="file" accept="image/*" id="sPhoto" hidden>';
+el('addForm').insertBefore(box,el('extras'));
+var buttons=box.querySelectorAll('#photoRow button');
+function preview(){box.querySelector('.stPhoto').innerHTML=picture(window.formPhoto,el('sGender').value);buttons[1].style.display=window.formPhoto?'':'none';}
+buttons[0].onclick=function(){el('sPhoto').click();};buttons[1].onclick=function(){window.formPhoto='';window.formPhotoId='';preview();};el('sGender').onchange=preview;
+el('sPhoto').onchange=function(){var f=this.files[0];this.value='';if(!f)return;var img=new Image(),url=URL.createObjectURL(f);
+img.onload=function(){var c=document.createElement('canvas'),m=Math.min(img.width,img.height);c.width=c.height=180;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,180,180);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,180,180);window.formPhoto=c.toDataURL('image/jpeg',.7);window.formPhotoId='';URL.revokeObjectURL(url);preview();};
+img.onerror=function(){URL.revokeObjectURL(url);toast('This photo could not be opened');};img.src=url;};
+var reset2=resetForm;window.resetForm=function(){reset2();window.formPhoto='';window.formPhotoId='';el('sGender').value='M';preview();};
+var edit2=editStudent;window.editStudent=function(i){edit2(i);var s=db.students[i];if(!s)return;window.formPhoto=s.photo||'';window.formPhotoId=s.photoId||'';el('sGender').value=s.gender||'M';preview();};
+preview();
+/* one saved message for all students */
+var open=document.createElement('button');open.type='button';open.textContent='💬 Direct WhatsApp Message';var search=el('stSearch');search.parentNode.insertBefore(open,search);
+open.onclick=function(){el('stDirectText').value=db.directMessage||'';el('stDirect').style.display='flex';};
+el('stDirect').addEventListener('click',function(e){if(e.target===this||e.target.hasAttribute('data-x'))this.style.display='none';});
+el('stDirectSave').onclick=function(){db.directMessage=el('stDirectText').value.trim();if(save()){el('stDirect').style.display='none';toast(db.directMessage?'Message saved':'Message cleared');}};
+window.studentMessage=function(i){var s=db.students[i];if(!s||!s.phone)return;if(!db.directMessage){popup('Please write a Direct WhatsApp Message first.');return;}window.open('https://wa.me/'+waNumber(s.phone)+'?text='+encodeURIComponent(db.directMessage),'_blank','noopener');};
+if(el('record').style.display==='block')showRecord();
 })();
 </script>
 </body>
