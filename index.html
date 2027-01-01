@@ -432,10 +432,10 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div id="backup" class="screen"><div class="bkHead"><div class="bkLogo">🎓</div><h2>Backup &amp; Restore</h2><p>Keep your data safe &amp; secure</p></div>
 <div class="card info" id="bkInfo"></div>
 <div class="bkGrid">
-<button class="bk" onclick="backupNow()"><i>☁️</i><span>Backup Now</span></button>
-<button class="bk" onclick="busy(this,restoreDrive)"><i>🔄</i><span>Restore from Drive</span></button>
-<button class="bk" onclick="busy(this,downloadBackup)"><i>⬇️</i><span>Download All Data</span></button>
-<button class="bk" onclick="el('bkFile').click()"><i>⬆️</i><span>Upload Backup File</span></button>
+<button class="bk" onclick="backupNow()"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 35a9 9 0 01-1-18 13 13 0 0125-2 10 10 0 01-1 20z" fill="#4fc3f7"/><path d="M24 19l9 10h-5v11h-8V29h-5z" fill="#f4c55a" stroke="#04251a" stroke-width="2"/></svg></i><span>Backup Now</span></button>
+<button class="bk" onclick="busy(this,restoreDrive)"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24a14 14 0 104-10" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round"/><path d="M8 7v12h12z" fill="#3ddc97"/><path d="M24 16v9l7 4" fill="none" stroke="#f4c55a" stroke-width="4" stroke-linecap="round"/></svg></i><span>Restore from Drive</span></button>
+<button class="bk" onclick="busy(this,downloadBackup)"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 6h10v16h8L24 35 11 22h8z" fill="#f4c55a"/><path d="M8 33v9h32v-9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linejoin="round"/></svg></i><span>Download All Data</span></button>
+<button class="bk" onclick="el('bkFile').click()"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 12h14l4 5h20v23H5z" fill="#e8a93a"/><path d="M5 20h38v20H5z" fill="#f4c55a"/><path d="M24 22l9 9h-6v7h-6v-7h-6z" fill="#0f5132"/></svg></i><span>Upload Backup File</span></button>
 </div>
 <input type="file" id="bkFile" accept=".json,application/json" onchange="uploadBackup(this)" hidden>
 <button class="backBtn" onclick="openHome()">Back to Home</button></div>
@@ -722,21 +722,24 @@ function check(){var u=me();if(!u||!token())return Promise.resolve();return read
 if(x&&(!hasData()||!stamp()||x.updatedAt>stamp())){offer(x,hasData()?'A newer or different backup is in Drive':'Old backup found. Restore it?');return;}
 ready=true;info();if(hasData()&&(!x||x.updatedAt<stamp())&&(!freq()||due()))return upload();}).catch(fail);}
 function later(){clearTimeout(timer);timer=setTimeout(function(){var f=freq();if(f==='never'||f==='day'&&!due()||f==='week'&&!due())return;
-if(f==='ask'){choose('Data changed. Backup now?',[['Yes',function(){run();}],['Not now']]);return;}
+
 if(!navigator.onLine)return;if(!token())return;if(ready)upload().catch(fail);else check();},1500);}
 save=function(){var ok=localSave();if(ok&&me()){set('_t',Date.now());set('_pend','1');later();}return ok;};
 window.addEventListener('online',function(){if(me()&&get('_pend'))later();});
 function info(){var u=me(),last=+get('_last');el('bkInfo').innerHTML='<b>Backup:</b> '+(u&&token()&&get('_freq')!=='never'?'On':'Off')+'<br><b>Last backup:</b> '+(last?esc(new Date(last).toLocaleString()):'Never'); }
 window.bkSignIn=function(){if(need())info();};
 window.showBackup=function(){if(me()&&!token()){showScreen('drivewhy');return;}info();showScreen('backup');};
-function done(){toast('Backup complete: '+new Date().toLocaleString());info();}
+function done(){toast('✓ Backup saved');info();}
 function need(){if(!navigator.onLine){toast('No internet connection');return false;}if(!me()||!token()){showScreen('drivewhy');return false;}return true;}
 function run(){if(!need())return;if(!hasData()){toast('Nothing to back up yet');return;}
 var b=document.querySelector('#backup .bk');if(b.disabled)return;
 busy(b,function(){return read().then(function(x){function go(){ready=true;if(!stamp())set('_t',Date.now());return upload().then(done);}
 if(x&&(x.updatedAt>stamp()||!ready)){choose('This will replace the backup already in Drive. Continue?',[['Replace Drive backup',function(){go().catch(fail);}],['Cancel']]);return;}return go();});});}
-window.backupNow=function(){if(!need())return;function pick(v){return function(){set('_freq',v);run();};}
-choose('How often should backup happen automatically?',[['Every day',pick('day')],['Every week',pick('week')],['Ask me every time',pick('ask')],['Never, I will do it myself',pick('never')],['Cancel']]);};
+window.backupNow=function(){var f=get('_freq'),last=+get('_last');
+function tick(on){return on?'✓ ':'';}
+function plan(v){return function(){set('_freq',v);info();toast(v==='day'?'Daily backup selected':'Weekly backup selected');run();};}
+choose('Choose a backup option\n\nLast backup: '+(last?new Date(last).toLocaleString():'Never'),[['Backup Now',function(){run();}],[tick(f==='day')+'Backup Every Day',plan('day')],[tick(f==='week')+'Backup Every Week',plan('week')],['Cancel']]);
+el('chooseBtns').lastChild.className='backBtn';};
 function all(d){return [d].concat(d.others||[]).filter(function(c){return c.setup;});}
 function count(d){return all(d).reduce(function(n,c){return n+c.students.length;},0);}
 window.mergeData=merge;
@@ -1764,6 +1767,12 @@ card.insertBefore(tabs,add);
 #stHead i{font-style:normal;flex:none;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;background:var(--card);border:3px double var(--gold);box-shadow:0 0 12px #f4c55a66}
 #stHead b{display:block;font-family:Georgia,serif;font-size:23px;line-height:1.15;color:#fff}#stHead em{font-style:normal;color:var(--gold)}
 #stHead span{display:inline-block;margin-top:3px;padding:1px 12px;border:1.5px solid var(--gold);border-radius:20px;background:#031a12;color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px}
+</style>
+<style>
+#toast:not(.on){visibility:hidden}
+#backup .bk i{width:92px;height:92px;background:var(--card);border:2px solid var(--gold);box-shadow:0 6px 16px #0007}
+#backup .bk i svg{width:54px;height:54px}
+#backup .bk span{position:relative;margin-top:-16px;min-width:132px;max-width:100%;padding:5px 10px;border:2px solid var(--gold);border-radius:30px;background:#031a12;font-size:13px;font-weight:bold;line-height:1.3;text-align:center}
 </style>
 </body>
 </html>
