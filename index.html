@@ -1322,24 +1322,6 @@ if(window.firebase&&firebase.apps.length){firebase.auth().setPersistence(firebas
     var msg='Assalam-o-Alaikum '+(s.name||'')+',\n\nThis is a message from your teacher, '+(x.teacher||'')+', at '+(x.college||'')+'. Department: '+(x.dept||'')+'. Class: '+(x.cls||'')+'.\n\nPlease contact me if you need any help or information regarding your class.\n\nRegards,\n'+(x.teacher||'Class Teacher');
     window.open('https://wa.me/'+p+'?text='+encodeURIComponent(msg),'_blank','noopener');
   }
-  window.showRecord=function(){
-    var root=el('record'); if(!root)return;
-    var top=el('recordStudentTools');
-    if(!top){top=document.createElement('div');top.id='recordStudentTools';top.className='student-tools';var table=root.querySelector('.sheet');root.insertBefore(top,table);}
-    top.innerHTML='<div class="student-total">Total Students: <b>'+db.students.length+'</b></div><input id="studentSearch" type="search" placeholder="Search by student name or roll number" value="'+escText(searchValue)+'" aria-label="Search students">';
-    var head=root.querySelector('.sheet thead');if(head)head.innerHTML='<tr><th>Roll Number</th><th>Student Name</th><th>Father Name</th><th>WhatsApp Number</th><th>Actions</th></tr>'; 
-    var input=el('studentSearch'); input.oninput=function(){searchValue=this.value;render();};
-    function render(){var q=searchValue.trim().toLowerCase(),h='',shown=0;
-      db.students.forEach(function(s,i){if(q&&String(s.name||'').toLowerCase().indexOf(q)<0&&String(s.roll||'').toLowerCase().indexOf(q)<0)return;shown++;
-        var phone=String(s.phone||'').trim();
-        h+='<tr><td>'+escText(s.roll)+'</td><td class="name"><b>'+escText(s.name)+'</b></td><td class="name">'+escText(s.father||'-')+'</td><td>'+ (phone?'<span>'+escText(phone)+'</span> <button type="button" class="wa-student" onclick="studentWhatsApp('+i+')">WhatsApp</button>':'<span class="muted">Not provided</span>')+'</td><td><button class="edit" onclick="editStudent('+i+')">Edit</button> <button class="del" onclick="delStudent('+i+')">Delete</button></td></tr>';
-      });
-      el('recordBody').innerHTML=h||(db.students.length?'<tr><td colspan="5">No students match your search.</td></tr>':'<tr><td colspan="5">No students added yet. Add your first student.</td></tr>');
-      var total=root.querySelector('.student-total'); if(total)total.innerHTML='Total Students: <b>'+db.students.length+'</b>';
-    }
-    render();showScreen('record');
-  };
-  window.studentWhatsApp=studentWhatsApp;
   /* Report share button: label describes the device share sheet accurately. */
   document.querySelectorAll('#report button[onclick*="getReport(this,true)"]').forEach(function(b){b.innerHTML='↗ Share';b.setAttribute('aria-label','Share report');});
   /* Preserve original PDF generation, but block only empty Monthly/Date Range selections. */
@@ -1591,57 +1573,63 @@ Zambia|🇿🇲|260
 Zimbabwe|🇿🇼|263`.split('\n').map(function(x){var a=x.split('|');return {name:a[0],flag:a[1],code:a[2]};});
   var byCode={}; countryRows.forEach(function(c){(byCode[c.code]||(byCode[c.code]=[])).push(c);});
   function digits(v){return String(v||'').replace(/\D/g,'');}
-  function selectedCode(){var v=el('sCountry').value;var m=v.match(/\+(\d+)/);return m?m[1]:'92';}
   function parseStored(phone){var n=digits(phone); if(!n)return {code:'92',local:''};
     if(String(phone).trim().startsWith('+')||n.startsWith('00')||Object.keys(byCode).some(function(c){return n.startsWith(c)&&n.length>=c.length+6;})){if(n.startsWith('00'))n=n.slice(2);var codes=Object.keys(byCode).sort(function(a,b){return b.length-a.length;});for(var i=0;i<codes.length;i++){if(n.startsWith(codes[i])&&n.length>=codes[i].length+6)return {code:codes[i],local:n.slice(codes[i].length).replace(/^0+/, '')};}}
     return {code:'92',local:n.replace(/^0+/, '')};
   }
   function cleanLocal(v,code){var n=digits(v);if(n.startsWith('00'))n=n.slice(2);if(n.startsWith(code))n=n.slice(code.length);n=n.replace(/^0+/, '');return n;}
   function international(v,code){var n=cleanLocal(v,code);return n?'+'+code+n:'';}
-  function validNumber(full,code){var n=digits(full).slice(code.length);return n.length>=6&&n.length<=14;}
-  function countryLabel(c){return c.flag+' '+c.name+' (+'+c.code+')';}
-  function buildCountryList(){var dl=el('sCountryOptions');if(!dl)return;dl.innerHTML=countryRows.map(function(c){return '<option value="'+countryLabel(c).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></option>';}).join('');}
-  function ensureCountryUI(){var phone=el('sPhone');if(!phone||el('sCountry'))return;
-    var label=phone.parentNode.querySelector('label[for="sPhone"]');
-    if(!label){label=Array.prototype.find.call(phone.parentNode.querySelectorAll('label'),function(x){return x.nextElementSibling===phone;});}
-    var wrap=document.createElement('div');wrap.className='wa-country-row';
-    var country=document.createElement('input');country.id='sCountry';country.setAttribute('list','sCountryOptions');country.autocomplete='off';country.value='🇵🇰 Pakistan (+92)';country.setAttribute('aria-label','Search country and calling code');country.placeholder='Search country';
-    var list=document.createElement('datalist');list.id='sCountryOptions';
-    var number=phone;number.placeholder='3001234567';number.setAttribute('aria-label','WhatsApp local number');
-    phone.parentNode.insertBefore(wrap,phone);wrap.appendChild(country);wrap.appendChild(number);wrap.appendChild(list);buildCountryList();
-    var hint=document.createElement('small');hint.className='wa-country-hint';hint.textContent='Search country name or code. Pakistan +92 is selected by default.';wrap.parentNode.insertBefore(hint,wrap.nextSibling);
-  }
-  function getCountry(){var v=el('sCountry').value.trim();var match=countryRows.find(function(c){return countryLabel(c).toLowerCase()===v.toLowerCase()|| (c.name+' +'+c.code).toLowerCase()===v.toLowerCase() || ('+'+c.code)===v;});return match||countryRows.find(function(c){return c.code==='92';});}
-  function showRecordSafe(){
-    var root=el('record');if(!root)return;
-    var card=root.querySelector('.card');var table=root.querySelector('.sheet');if(!card||!table)return;var addToggle=card.querySelector('button[onclick="toggleAdd()"]');if(addToggle)addToggle.textContent='+ Add New Student';
-    var top=el('recordStudentTools');if(!top){top=document.createElement('div');top.id='recordStudentTools';top.className='student-tools';card.insertBefore(top,table);}
-    top.innerHTML='<div class="student-total">Total Students: <b>'+db.students.length+'</b></div><input id="studentSearch" type="search" placeholder="Search by student name or roll number" aria-label="Search students">';
-    var head=table.querySelector('thead');if(head)head.innerHTML='<tr><th>Roll Number</th><th>Student Name</th><th>Father Name</th><th>WhatsApp Number</th><th>Actions</th></tr>';
-    var search=el('studentSearch');search.value=window._studentSearchValue||'';
-    function render(){var q=search.value.trim().toLowerCase();window._studentSearchValue=search.value;var h='';db.students.forEach(function(st,i){if(q&&String(st.name||'').toLowerCase().indexOf(q)<0&&String(st.roll||'').toLowerCase().indexOf(q)<0)return;var full=internationalFromSaved(st.phone);h+='<tr><td>'+esc(st.roll)+'</td><td class="name">'+esc(st.name)+'</td><td class="name">'+esc(st.father||'-')+'</td><td>'+(full?'<span>'+esc(full)+'</span> <button type="button" class="wa-student" onclick="studentWhatsApp('+i+')">WhatsApp</button>':'<span class="muted">Not provided</span>')+'</td><td><button class="edit" onclick="editStudent('+i+')">Edit</button> <button class="del" onclick="delStudent('+i+')">Delete</button></td></tr>';});el('recordBody').innerHTML=h||(db.students.length?'<tr><td colspan="5">No students match your search.</td></tr>':'<tr><td colspan="5">No students added yet. Add your first student.</td></tr>');}
-    search.oninput=render;render();showScreen('record');
-  }
   function internationalFromSaved(phone){var s=String(phone||'').trim();if(!s)return '';var p=parseStored(s);return international(p.local,p.code);}
-  window.showRecord=showRecordSafe;
-  var oldEdit=window.editStudent;
-  window.editStudent=function(i){ensureCountryUI();var st=db.students[i];if(!st)return;var p=parseStored(st.phone||'');el('sName').value=st.name||'';el('sRoll').value=st.roll||'';el('sFather').value=st.father||'';el('sCountry').value=countryLabel(countryRows.find(function(c){return c.code===p.code;})||countryRows.find(function(c){return c.code==='92';}));el('sPhone').value=p.local;editIndex=i;el('addBtn').textContent='Update Student';el('addForm').style.display='block';window.scrollTo({top:0,behavior:'smooth'});};
-  var oldReset=window.resetForm;
-  window.resetForm=function(){oldReset();if(el('sCountry'))el('sCountry').value='🇵🇰 Pakistan (+92)';};
-  window.addStudent=function(){
-    ensureCountryUI();var country=getCountry(),local=cleanLocal(el('sPhone').value,country.code),full=local?'+'+country.code+local:'';
-    if(full&&!validNumber(full,country.code)){alert('Please enter a correct WhatsApp number.');return;}
-    if(!full&&el('sPhone').value.trim()){alert('Please enter a correct WhatsApp number.');return;}
-    var st={name:el('sName').value.trim(),roll:el('sRoll').value.trim(),father:el('sFather').value.trim(),phone:full};
-    if(!st.name||!st.roll){alert('Student Name and Roll Number are required');return;}
-    if(db.students.some(function(x,i){return i!==editIndex&&String(x.roll)===st.roll;})){alert('Roll Number '+st.roll+' already exists');return;}
-    if(editIndex>=0){var old=String(db.students[editIndex].roll);if(old!==st.roll){for(var d in db.records){var r=db.records[d];if(r&&old in r){r[st.roll]=r[old];delete r[old];}}}db.students[editIndex]=st;}else{db.students.push(st);}
-    db.students.sort(function(a,b){return String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true});});
-    if(save()){resetForm();el('addForm').style.display='none';showRecordSafe();}
-  };
   window.studentWhatsApp=function(i){var st=db.students[i];if(!st||!st.phone)return;var full=internationalFromSaved(st.phone);if(!full){alert('Please enter a correct WhatsApp number.');return;}var x=db.setup||{};var msg='Assalam-o-Alaikum '+(st.name||'')+',\n\nThis is a message from your teacher, '+(x.teacher||'')+', at '+(x.college||'')+'. Department: '+(x.dept||'')+'. Class: '+(x.cls||'')+'.\n\nPlease contact me if you need any help or information regarding your class.\n\nRegards,\n'+(x.teacher||'Class Teacher');window.open('https://wa.me/'+digits(full)+'?text='+encodeURIComponent(msg),'_blank','noopener');};
-  ensureCountryUI();
-  var css=document.createElement('style');css.textContent='.wa-country-row{display:grid;grid-template-columns:minmax(145px,1fr) minmax(130px,1.15fr);gap:8px;width:100%;align-items:center}.wa-country-row input{min-width:0;width:100%;font-size:14px;padding:13px 10px}.wa-country-hint{display:block;color:#bcd2ff;font-size:11px;margin:6px 0 4px}.student-tools{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0}.student-total{font-weight:800;color:#ffc400;font-size:16px}#studentSearch{flex:1;min-width:190px;max-width:420px}.wa-student{width:auto;background:#25d366!important;color:#062b18!important;padding:8px 11px;min-height:34px;margin:3px;border-radius:9px;font-size:12px;font-weight:800}.muted{opacity:.75}@media(max-width:520px){.wa-country-row{grid-template-columns:minmax(120px,.9fr) minmax(120px,1.1fr)}.wa-country-row input{font-size:13px;padding:12px 7px}.student-tools{align-items:stretch;flex-direction:column}#studentSearch{max-width:none;width:100%}#record .sheet table{min-width:650px}}';document.head.appendChild(css);
+  
+var country=countryRows.find(function(c){return c.name==='Pakistan';});
+var phone=el('sPhone');phone.placeholder='3001234567';
+var wrap=document.createElement('div');wrap.className='ccodeRow';phone.parentNode.insertBefore(wrap,phone);
+var codeBtn=document.createElement('button');codeBtn.type='button';codeBtn.id='sCode';wrap.appendChild(codeBtn);wrap.appendChild(phone);
+function setCountry(c){country=c;codeBtn.textContent=c.flag+' +'+c.code+' ▾';}
+setCountry(country);
+var box=document.createElement('div');box.id='ccBox';box.innerHTML='<div><b>Select Country</b><input type="search" id="ccSearch" placeholder="Search country or code"><div id="ccList"></div><button type="button" class="grey" id="ccClose">Close</button></div>';document.body.appendChild(box);
+function list(){var q=el('ccSearch').value.trim().toLowerCase().replace('+','');el('ccList').innerHTML=countryRows.map(function(c,i){return !q||c.name.toLowerCase().indexOf(q)>=0||c.code.indexOf(q)===0?'<button type="button" data-i="'+i+'"><span>'+c.flag+' '+esc(c.name)+'</span><b>+'+c.code+'</b></button>':'';}).join('')||'<p>No country found</p>';}
+codeBtn.onclick=function(){el('ccSearch').value='';list();box.style.display='flex';};el('ccSearch').oninput=list;
+box.onclick=function(e){var b=e.target.closest('[data-i]');if(b)setCountry(countryRows[+b.getAttribute('data-i')]);if(b||e.target===box||e.target.id==='ccClose')box.style.display='none';};
+/* extra details */
+var extras=document.createElement('div');extras.id='extras';var more=document.createElement('button');more.type='button';more.id='addExtra';more.textContent='+ Add extra detail';
+el('addForm').insertBefore(extras,el('addBtn'));el('addForm').insertBefore(more,el('addBtn'));
+var names=document.createElement('datalist');names.id='exNames';names.innerHTML=['Subject','Address','Email','Date of Birth','Note'].map(function(n){return '<option value="'+n+'">';}).join('');el('addForm').appendChild(names);
+function extraRow(label,value){var r=document.createElement('div');r.className='exRow';r.innerHTML='<input list="exNames" placeholder="Title (e.g. Subject)"><input placeholder="Detail"><button type="button" aria-label="Remove detail">✕</button>';var i=r.querySelectorAll('input');i[0].value=label||'';i[1].value=value||'';r.querySelector('button').onclick=function(){r.remove();};extras.appendChild(r);}
+more.onclick=function(){extraRow();};
+var reset0=resetForm;window.resetForm=function(){reset0();extras.innerHTML='';setCountry(countryRows.find(function(c){return c.name==='Pakistan';}));};
+window.editStudent=function(i){var st=db.students[i];if(!st)return;resetForm();editIndex=i;el('sName').value=st.name||'';el('sRoll').value=st.roll||'';el('sFather').value=st.father||'';
+var n=parseStored(st.phone||'');if(st.phone){var c=countryRows.find(function(x){return x.code===n.code;});if(c)setCountry(c);}el('sPhone').value=st.phone?n.local:'';
+(st.extra||[]).forEach(function(x){extraRow(x.label,x.value);});el('addBtn').textContent='Update Student';el('addForm').style.display='block';el('addForm').scrollIntoView({behavior:'smooth'});};
+window.addStudent=function(){var raw=el('sPhone').value.trim(),local=cleanLocal(raw,country.code),full=local?'+'+country.code+local:'';
+if(raw&&(local.length<6||local.length>14)){toast('Please enter a correct WhatsApp number.');return;}
+var extra=Array.prototype.map.call(extras.children,function(r){var i=r.querySelectorAll('input');return {label:i[0].value.trim()||'Detail',value:i[1].value.trim()};}).filter(function(x){return x.value;});
+var st=Object.assign({},editIndex>=0?db.students[editIndex]:{},{name:el('sName').value.trim(),roll:el('sRoll').value.trim(),father:el('sFather').value.trim(),phone:full,extra:extra});
+if(!st.name||!st.roll){toast('Student Name and Roll Number are required');return;}
+if(db.students.some(function(x,i){return i!==editIndex&&String(x.roll)===st.roll;})){toast('Roll Number '+st.roll+' already exists');return;}
+if(editIndex>=0){var old=String(db.students[editIndex].roll);if(old!==st.roll){for(var d in db.records){var r=db.records[d];if(r&&old in r){r[st.roll]=r[old];delete r[old];}}}db.students[editIndex]=st;}else db.students.push(st);
+db.students.sort(function(a,b){return String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true});});
+if(save()){resetForm();el('addForm').style.display='none';showRecord();}};
+/* saved students */
+var card=el('record').querySelector('.card'),back=card.querySelector('.backBtn');
+var tools=document.createElement('div');tools.innerHTML='<div class="stTotal"></div><input type="search" id="stSearch" placeholder="Search name, roll, father or number"><div id="stList"></div><button type="button" id="stPdf">⬇ Download Student Record</button>';card.insertBefore(tools,back);
+function line(k,v){return '<div class="stLine"><em>'+esc(k)+'</em><span>'+esc(v||'-')+'</span></div>';}
+function render(){var q=el('stSearch').value.trim().toLowerCase(),out='';tools.querySelector('.stTotal').textContent='Total Students: '+db.students.length;
+db.students.forEach(function(s,i){if(q&&[s.name,s.roll,s.father,s.phone].join(' ').toLowerCase().indexOf(q)<0)return;var c={P:0,A:0,L:0};for(var d in db.records){var m=db.records[d][s.roll];if(m)c[m]++;}var t=c.P+c.A+c.L;
+out+='<div class="stCard">'+line('Name',s.name)+line('Roll Number',s.roll)+line('Father Name',s.father)+line('WhatsApp',s.phone)+(s.extra||[]).map(function(x){return line(x.label,x.value);}).join('')+line('Attendance','P '+c.P+' · A '+c.A+' · L '+c.L+(t?' · '+Math.round(c.P*100/t)+'%':''))+
+'<div class="stBtns"><button type="button" class="edit" onclick="editStudent('+i+')">Edit</button><button type="button" class="del" onclick="delStudent('+i+')">Delete</button>'+(s.phone?'<button type="button" class="green" onclick="studentWhatsApp('+i+')">WhatsApp</button>':'')+'</div></div>';});
+el('stList').innerHTML=out||'<p class="empty">'+(db.students.length?'No student matches your search.':'No student added yet.')+'</p>';}
+el('stSearch').oninput=render;
+var show0=showScreen;showScreen=function(id){show0(id);if(id==='record'&&db.setup)render();};
+el('stPdf').onclick=function(){if(!db.students.length){popup('No student record added yet. Please add a student first, then download.');return;}if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
+var doc=new jspdf.jsPDF({orientation:'landscape'}),y=pdfHeader(doc,'Student Record');doc.setFontSize(10);doc.setTextColor(20);doc.text('Total Students: '+db.students.length,14,y);doc.text('Date: '+localDate(),doc.internal.pageSize.getWidth()-14,y,{align:'right'});
+doc.autoTable({startY:y+4,margin:{left:14,right:14,bottom:28},theme:'grid',headStyles:{fillColor:[10,52,41],textColor:[244,197,90]},alternateRowStyles:{fillColor:[248,245,232]},styles:{fontSize:9,cellPadding:2.5},
+head:[['Sr','Name','Roll Number','Father Name','WhatsApp Number','Subject','Extra Details']],body:db.students.map(function(s,i){var ex=s.extra||[],sub=ex.filter(function(x){return /^subject/i.test(x.label);}).map(function(x){return x.value;}).join(', ');
+return [i+1,s.name,s.roll,s.father||'-',s.phone||'-',sub||db.setup.subject,ex.filter(function(x){return !/^subject/i.test(x.label);}).map(function(x){return x.label+': '+x.value;}).join('\n')||'-'];})});
+pdfFooter(doc);doc.save('Student-Record-'+localDate()+'.pdf');toast('PDF downloaded');};
+var css=document.createElement('style');css.textContent='#record .sheet{display:none}.ccodeRow{display:flex;gap:8px}.ccodeRow input{flex:1;min-width:0}#record #sCode{width:auto;flex:none;margin:0;background:#052a21;color:var(--ivory);border:1px solid var(--line)}#record #addExtra{background:none;border:1px dashed var(--line);color:#a9d8c6;font-weight:normal}.exRow{display:grid;grid-template-columns:1fr 1.3fr auto;gap:6px;margin-top:8px}.exRow input{min-width:0;margin:0}#record .exRow button{width:44px;margin:0;padding:0}#stSearch{margin:8px 0}.stTotal{color:var(--gold);font-weight:bold;margin-top:12px}.stCard{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:10px 0;background:#04251a;text-align:left}.stLine{display:flex;gap:10px;padding:3px 0;font-size:14px}.stLine em{flex:0 0 105px;font-style:normal;color:#a9d8c6}.stLine span{flex:1;min-width:0;overflow-wrap:anywhere}.stBtns{display:flex;gap:8px;margin-top:8px}#record .stBtns button{flex:1;margin:0}#ccBox{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:18px;z-index:106}#ccBox>div{width:100%;max-width:360px;background:var(--card);border:2px solid var(--gold);border-radius:20px;padding:14px;text-align:center;color:var(--ivory)}#ccList{height:50vh;overflow-y:auto;margin:8px 0}#ccBox #ccList button{display:flex;justify-content:space-between;width:100%;margin:0;padding:10px;min-height:44px;background:none;color:var(--ivory);border:0;border-bottom:1px solid #f4c55a33;border-radius:0;font-weight:normal;text-align:left}';document.head.appendChild(css);
+if(el('record').style.display==='block')render();
 })();
 </script>
 
