@@ -433,7 +433,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div class="card info" id="bkInfo"></div>
 <div class="bkGrid">
 <button class="bk" onclick="backupNow()"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 35a9 9 0 01-1-18 13 13 0 0125-2 10 10 0 01-1 20z" fill="#4fc3f7"/><path d="M24 19l9 10h-5v11h-8V29h-5z" fill="#f4c55a" stroke="#04251a" stroke-width="2"/></svg></i><span>Backup Now</span></button>
-<button class="bk" onclick="busy(this,restoreDrive)"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24a14 14 0 104-10" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round"/><path d="M8 7v12h12z" fill="#3ddc97"/><path d="M24 16v9l7 4" fill="none" stroke="#f4c55a" stroke-width="4" stroke-linecap="round"/></svg></i><span>Restore from Drive</span></button>
+<button class="bk" onclick="showRecycleBin()"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24a14 14 0 104-10" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round"/><path d="M8 7v12h12z" fill="#3ddc97"/><path d="M24 16v9l7 4" fill="none" stroke="#f4c55a" stroke-width="4" stroke-linecap="round"/></svg></i><span>Restore from Recycle Bin</span></button>
 <button class="bk" onclick="busy(this,downloadBackup)"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 6h10v16h8L24 35 11 22h8z" fill="#f4c55a"/><path d="M8 33v9h32v-9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linejoin="round"/></svg></i><span>Download All Data</span></button>
 <button class="bk" onclick="el('bkFile').click()"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 12h14l4 5h20v23H5z" fill="#e8a93a"/><path d="M5 20h38v20H5z" fill="#f4c55a"/><path d="M24 22l9 9h-6v7h-6v-7h-6z" fill="#0f5132"/></svg></i><span>Upload Backup File</span></button>
 </div>
@@ -1898,5 +1898,99 @@ card.insertBefore(tabs,add);
     choose(st.name+'\nFather: '+(st.father||'-')+'\nRoll: '+st.roll,[['Edit',function(){editStudent(i);}],['Delete',function(){delStudent(i);}],['Download Student Record',function(){selectedStudent=st;el('stDlName').textContent=st.name+' · '+(st.father||'-')+' · Roll '+st.roll;el('stFrom').value='';el('stTo').value='';el('stDlErr').textContent='';el('stDl').style.display='flex';}],['Cancel']]);
   };
   var oneBtn=el('stDlGo');if(oneBtn)oneBtn.onclick=function(){makeOneStudent(selectedStudent,el('stFrom').value,el('stTo').value);};
+})();
+</script>
+
+<style>
+@media (hover:hover) and (pointer:fine){
+  #home .menuGrid .menu:hover{
+    transform:scale(1.035)!important;
+    position:relative;
+    z-index:2;
+  }
+}
+</style>
+<script>
+(function(){
+  'use strict';
+  var DAY=24*60*60*1000;
+  function bin(){if(!Array.isArray(db.recycleBin))db.recycleBin=[];return db.recycleBin;}
+  function safeText(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function currentClassSnapshot(){return JSON.parse(JSON.stringify({setup:db.setup||null,students:db.students||[],records:db.records||{}}));}
+  function pruneRecycleBin(){
+    var now=Date.now(),items=bin(),keep=[];
+    items.forEach(function(item){
+      if(!item||!item.deletedAt||now-item.deletedAt>=7*DAY)return;
+      keep.push(item);
+    });
+    if(keep.length!==items.length){db.recycleBin=keep;save();}
+  }
+  function daysLeft(item){return Math.max(0,7-Math.floor((Date.now()-item.deletedAt)/DAY));}
+  function ensureScreen(){
+    var page=document.getElementById('recycleBin');
+    if(!page){
+      page=document.createElement('div');page.id='recycleBin';page.className='screen';
+      page.innerHTML='<div class="card"><h2>Recycle <span>Bin</span></h2><p class="sub" style="line-height:1.5">Deleted data stays here for 7 days, then it is deleted permanently.</p><div id="recycleItems"></div><button class="backBtn" onclick="showBackup()">Back to Backup</button></div>';
+      var backup=document.getElementById('backup');
+      backup.parentNode.insertBefore(page,backup.nextSibling);
+    }
+    return page;
+  }
+  window.showRecycleBin=function(){
+    pruneRecycleBin();ensureScreen();
+    var host=document.getElementById('recycleItems'),items=bin();
+    if(!items.length){host.innerHTML='<div class="empty">Recycle Bin is empty.</div>';}
+    else{
+      host.innerHTML=items.map(function(it,i){
+        var title=it.type==='class'?(it.setup&&it.setup.cls||'Deleted class'):(it.student&&it.student.name||'Deleted student');
+        var roll=it.type==='student'?(it.student.roll||'-'):'-';
+        var cls=it.setup&&it.setup.cls||'-';
+        return '<div class="card" style="margin:10px 0;padding:12px"><b>'+safeText(title)+'</b><div class="sub" style="margin:5px 0;line-height:1.6">Roll Number: '+safeText(roll)+'<br>Class: '+safeText(cls)+'<br>Deleted: '+safeText(new Date(it.deletedAt).toLocaleString())+'<br>Days remaining: '+daysLeft(it)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="green" onclick="restoreRecycleItem('+i+')">Restore</button><button class="del" onclick="permanentlyDeleteRecycleItem('+i+')">Delete Permanently</button></div></div>';
+      }).join('');
+    }
+    showScreen('recycleBin');
+  };
+  window.restoreRecycleItem=function(i){
+    var it=bin()[i];if(!it)return;
+    if(it.type==='student'){
+      if(!db.students)db.students=[];
+      if(db.students.some(function(s){return String(s.roll)===String(it.student.roll);})){popup('A student with this roll number already exists. Please resolve the duplicate before restoring.');return;}
+      db.students.push(it.student);
+      db.students.sort(function(a,b){return String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true});});
+      Object.keys(it.attendance||{}).forEach(function(date){if(!db.records[date])db.records[date]={};db.records[date][it.student.roll]=it.attendance[date];});
+    }else if(it.type==='class'){
+      db.others=db.others||[];
+      var key=it.setup&&[it.setup.college,it.setup.dept,it.setup.cls,it.setup.subject,it.setup.teacher].join('|');
+      var exists=[currentClassSnapshot()].concat(db.others).some(function(c){return c.setup&&[c.setup.college,c.setup.dept,c.setup.cls,c.setup.subject,c.setup.teacher].join('|')===key;});
+      if(exists){popup('A class with the same details already exists. Please check My Classes before restoring.');return;}
+      db.others.push(it.classData);
+    }
+    bin().splice(i,1);save();toast('Data restored successfully.');window.showRecycleBin();
+  };
+  window.permanentlyDeleteRecycleItem=function(i){
+    var it=bin()[i];if(!it)return;
+    var label=it.type==='class'?'this class and all its students and attendance':'this student and their attendance';
+    popup('Permanently delete '+label+'? This cannot be undone.',function(){bin().splice(i,1);save();window.showRecycleBin();});
+  };
+  // Override student deletion: preserve the student and every dated attendance value for 7 days.
+  window.delStudent=function(i){
+    var st=db.students&&db.students[i];if(!st)return;
+    popup('Move '+st.name+' (Roll '+st.roll+') to Recycle Bin? You can restore it within 7 days.',function(){
+      var attendance={};Object.keys(db.records||{}).forEach(function(date){var rec=db.records[date]||{};if(rec[st.roll])attendance[date]=rec[st.roll];});
+      bin().push({type:'student',student:JSON.parse(JSON.stringify(st)),attendance:attendance,setup:JSON.parse(JSON.stringify(db.setup||{})),deletedAt:Date.now()});
+      Object.keys(db.records||{}).forEach(function(date){delete db.records[date][st.roll];});
+      db.students.splice(i,1);resetForm();save();showRecord();
+    });
+  };
+  // Override class deletion: archive the complete class object, including its full attendance history.
+  window.removeClass=function(i){
+    var c=db.others&&db.others[i];if(!c)return;
+    popup('Move class '+((c.setup&&c.setup.cls)||'')+' and all its students and attendance to Recycle Bin? You can restore it within 7 days.',function(){
+      bin().push({type:'class',setup:JSON.parse(JSON.stringify(c.setup||{})),classData:JSON.parse(JSON.stringify(c)),deletedAt:Date.now()});
+      db.others.splice(i,1);save();showClasses();
+    });
+  };
+  // Expire old items on app load and whenever Recycle Bin is opened.
+  pruneRecycleBin();
 })();
 </script>
