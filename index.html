@@ -1775,114 +1775,115 @@ card.insertBefore(tabs,add);
 #backup .bk span{position:relative;margin-top:-16px;min-width:132px;max-width:100%;padding:5px 10px;border:2px solid var(--gold);border-radius:30px;background:#031a12;font-size:13px;font-weight:bold;line-height:1.3;text-align:center}
 </style>
 
-<script>
-/* Unified PDF redesign only: app screens, styling, storage and attendance logic stay untouched. */
-(function(){
-  if(!window.jspdf || !window.jspdf.jsPDF) return;
-  var Pdf=window.jspdf.jsPDF;
-  var COLORS={green:[7,54,39],deep:[3,32,26],gold:[244,197,90],ink:[27,43,34],muted:[91,105,95],line:[205,213,205],p:[20,125,60],a:[185,35,45],l:[175,105,0]};
-  function fmtDate(v){if(!v)return '-';var a=String(v).split('-');return a.length===3?a[2]+' '+(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(a[1])-1]||a[1])+' '+a[0]:v;}
-  function periodText(a,b){return a===b?fmtDate(a):fmtDate(a)+' to '+fmtDate(b);}
-  function docNew(){return new Pdf({orientation:'landscape',unit:'mm',format:'a4'});}
-  function drawCap(doc,cx,cy){
-    doc.setDrawColor.apply(doc,COLORS.gold);doc.setFillColor.apply(doc,COLORS.gold);doc.setLineWidth(.35);
-    doc.triangle(cx-4,cy,cx,cy-2.3,cx+4,cy,'FD');doc.line(cx-2.6,cy+1,cx+2.6,cy+1);doc.line(cx+3.7,cy,cx+4.7,cy+3);doc.circle(cx+4.7,cy+3,.45,'F');
-  }
-  function decorate(doc,title,period){
-    var W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),s=db.setup||{},total=(db.students||[]).length,n=doc.getNumberOfPages();
-    for(var i=1;i<=n;i++){
-      doc.setPage(i);
-      doc.setFillColor.apply(doc,COLORS.deep);doc.rect(0,0,W,2.2,'F');
-      doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor.apply(doc,COLORS.green);
-      doc.text(String(s.college||'College / School'),W/2,10.5,{align:'center',maxWidth:W-28});
-      doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor.apply(doc,COLORS.ink);
-      doc.text('Department: '+String(s.dept||'-'),14,18);
-      doc.text('Class: '+String(s.cls||'-'),W-14,18,{align:'right'});
-      doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor.apply(doc,COLORS.muted);
-      doc.text('Teacher: '+String(s.teacher||'-'),14,24);
-      doc.text('Total Students: '+total,W-14,24,{align:'right'});
-      doc.setDrawColor.apply(doc,COLORS.gold);doc.setLineWidth(.45);doc.line(14,28,W-14,28);
-      doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor.apply(doc,COLORS.green);
-      doc.text(String(title||'Attendance Record'),W/2,36,{align:'center',maxWidth:W-28});
-      doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor.apply(doc,COLORS.muted);
-      if(period)doc.text(String(period),W/2,41,{align:'center',maxWidth:W-28});
-      doc.setDrawColor.apply(doc,COLORS.gold);doc.setLineWidth(.35);doc.line(14,H-17,W-14,H-17);
-      doc.setFillColor.apply(doc,COLORS.deep);doc.roundedRect(W/2-5,H-13.8,10,7,1.5,1.5,'F');drawCap(doc,W/2,H-10.2);
-      doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor.apply(doc,COLORS.green);
-      doc.text('Powered by Smart Attendance',W/2,H-4.2,{align:'center'});
-      doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,COLORS.muted);
-      doc.text('Page '+i+' of '+n,W-14,H-4.2,{align:'right'});
-    }
-  }
-  function tableBase(){return {theme:'grid',margin:{left:14,right:14,top:47,bottom:21},showHead:'everyPage',styles:{font:'helvetica',fontSize:8.5,textColor:COLORS.ink,lineColor:COLORS.line,lineWidth:.2,cellPadding:2.2,valign:'middle'},headStyles:{fillColor:COLORS.green,textColor:[255,239,190],fontStyle:'bold',halign:'center'},alternateRowStyles:{fillColor:[247,249,246]},rowPageBreak:'avoid'};}
-  function statusCell(data,index){if(data.section!=='body'||data.column.index!==index)return;var v=String(data.cell.raw||'');if(v==='P'||v==='Present'){data.cell.styles.textColor=COLORS.p;data.cell.styles.fillColor=[232,247,237];data.cell.styles.fontStyle='bold';}else if(v==='A'||v==='Absent'){data.cell.styles.textColor=COLORS.a;data.cell.styles.fillColor=[255,235,237];data.cell.styles.fontStyle='bold';}else if(v==='L'||v==='Leave'){data.cell.styles.textColor=COLORS.l;data.cell.styles.fillColor=[255,245,220];data.cell.styles.fontStyle='bold';}}
-  function finish(doc,title,period,name){decorate(doc,title,period);doc.save(name);}
-  function tallyDays(st,days){var c={P:0,A:0,L:0};days.forEach(function(d){var v=(db.records[d]||{})[st.roll];if(c[v]!==undefined)c[v]++;});return c;}
-  function savedDays(){return Object.keys(db.records||{}).filter(function(d){var r=db.records[d]||{};return Object.keys(r).some(function(k){return r[k]==='P'||r[k]==='A'||r[k]==='L';});}).sort();}
-  window.printToday=function(){
-    var day=localDate(),rec=(db.records||{})[day]||{},keys=Object.keys(rec).filter(function(k){return ['P','A','L'].indexOf(rec[k])>=0;});
-    if(!keys.length){showTodayNotTakenMessage();return;}
-    var c={P:0,A:0,L:0},rows=(db.students||[]).map(function(st,i){var v=rec[st.roll]||'-';if(c[v]!==undefined)c[v]++;return [st.name||'-',st.father||'-',String(st.roll||'-'),st.phone||'-',v];});
-    var doc=docNew(),base=tableBase();
-    doc.autoTable(Object.assign({},base,{head:[['Name','Father Name','Roll Number','WhatsApp Number','Attendance']],body:rows,columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{cellWidth:27,halign:'center'},3:{cellWidth:42,halign:'center'},4:{cellWidth:29,halign:'center'}},didParseCell:function(d){statusCell(d,4);}}));
-    var y=doc.lastAutoTable.finalY+5;
-    doc.autoTable(Object.assign({},base,{startY:y,margin:{left:14,right:14,top:47,bottom:21},head:[['Total Present','Total Absent','Total Leave']],body:[[c.P,c.A,c.L]],styles:Object.assign({},base.styles,{halign:'center',fontStyle:'bold'})}));
-    finish(doc,'Daily Attendance','Date: '+fmtDate(day),'Daily-Attendance-'+day+'.pdf');
-  };
-  function buildAttendanceReport(r){
-    var doc=docNew(),base=tableBase(),sum={P:0,A:0,L:0};
-    var rows=(db.students||[]).map(function(st){var c=tallyDays(st,r.days);sum.P+=c.P;sum.A+=c.A;sum.L+=c.L;return [st.name||'-',st.father||'-',String(st.roll||'-'),c.P,c.A,c.L,(c.P+c.A+c.L)?Math.round(c.P*100/(c.P+c.A+c.L))+'%':'-'];});
-    doc.autoTable(Object.assign({},base,{head:[['Name','Father Name','Roll Number','Present','Absent','Leave','Attendance %']],body:rows,columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{cellWidth:25,halign:'center'},3:{cellWidth:22},4:{cellWidth:22},5:{cellWidth:22},6:{cellWidth:28}},styles:Object.assign({},base.styles,{halign:'center'}),didParseCell:function(d){statusCell(d,3);statusCell(d,4);statusCell(d,5);}}));
-    var y=doc.lastAutoTable.finalY+5;
-    doc.autoTable(Object.assign({},base,{startY:y,head:[['Attendance Days','Present Marks','Absent Marks','Leave Marks']],body:[[r.days.length,sum.P,sum.A,sum.L]],styles:Object.assign({},base.styles,{halign:'center',fontStyle:'bold'})}));
-    for(var i=0;i<r.days.length;i+=12){
-      var days=r.days.slice(i,i+12);
-      doc.autoTable(Object.assign({},base,{head:[['Name','Father Name','Roll Number'].concat(days.map(fmtDate))],body:(db.students||[]).map(function(st){return [st.name||'-',st.father||'-',String(st.roll||'-')].concat(days.map(function(d){return (db.records[d]||{})[st.roll]||'-';}));}),styles:Object.assign({},base.styles,{fontSize:7.3,cellPadding:1.6,halign:'center'}),columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{cellWidth:23}},didParseCell:function(d){if(d.section==='body'&&d.column.index>=3)statusCell(d,d.column.index);}}));
-    }
-    return doc;
-  }
-  window.getReport=function(btn,share){
-    var r=range();if(r.bad||!db.students.length){buildReport();toast(emptyText(r));return;}if(!r.days.length){buildReport();showNoData();return;}
-    if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
-    var name='Attendance-'+String(r.label).replace(/[^a-z0-9-]/gi,'-')+'.pdf',doc;
-    try{doc=buildAttendanceReport(r);}catch(e){console.error(e);toast('PDF could not be created. Please try again.');return;}
-    if(share){try{var f=new File([doc.output('blob')],name,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(function(e){if(e.name!=='AbortError')toast('Sharing failed. Use Direct Download');});}else toast('Sharing is not available here. Use Direct Download');}catch(e){toast('PDF could not be shared. Use Direct Download.');}return;}
-    try{doc.save(name);toast('PDF downloaded');}catch(e){toast('PDF could not be downloaded.');}
-  };
-  window.printReport=function(){var r=range();if(!r.bad&&r.days.length)window.getReport({disabled:false,classList:{add:function(){},remove:function(){}}},false);};
-  var allPdf=el('stPdf');
-  if(allPdf)allPdf.onclick=function(){
-    if(!db.students||!db.students.length){popup('No student record added yet. Please add a student first, then download.');return;}
-    if(!window.jspdf){toast('Internet is needed once to load the PDF tool');return;}
-    var doc=docNew(),rows=db.students.map(function(st){return [st.name||'-',st.father||'-',String(st.roll||'-'),st.phone||'-'];});
-    doc.autoTable(Object.assign({},tableBase(),{head:[['Name','Father Name','Roll Number','WhatsApp Number']],body:rows,columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{cellWidth:32,halign:'center'},3:{cellWidth:48,halign:'center'}}}));
-    finish(doc,'All Students Record','Student list · Generated: '+fmtDate(localDate()),'All-Students-Record-'+localDate()+'.pdf');
-  };
-  var oneBtn=el('stDlGo');
-  if(oneBtn)oneBtn.onclick=function(){
-    var st=window.currentStudentForPdf||null;
-    /* The existing student modal keeps its selected student in the closure; use its visible details to retain that selection. */
-    if(!st && typeof current!=='undefined')st=current;
-    if(!st){toast('Please select a student first.');return;}
-    var a=el('stFrom').value,b=el('stTo').value,err=el('stDlErr');err.textContent='';
-    var all=savedDays().filter(function(d){return !!((db.records[d]||{})[st.roll]);});
-    if(!all.length){err.textContent='No attendance has been recorded for this student yet.';return;}
-    if(!a||!b||a>b){err.textContent='Please select a valid From Date and To Date.';return;}
-    var days=all.filter(function(d){return d>=a&&d<=b;});
-    if(!days.length){err.textContent='No record found in these dates. Saved attendance is from '+fmtDate(all[0])+' to '+fmtDate(all[all.length-1])+'.';return;}
-    if(!window.jspdf){err.textContent='Internet is needed once to load the PDF tool.';return;}
-    var words={P:'Present',A:'Absent',L:'Leave'},c={P:0,A:0,L:0};
-    days.forEach(function(d){var v=(db.records[d]||{})[st.roll];if(c[v]!==undefined)c[v]++;});
-    var doc=docNew(),base=tableBase();
-    doc.autoTable(Object.assign({},base,{head:[['Name','Father Name','Roll Number','WhatsApp Number']],body:[[st.name||'-',st.father||'-',String(st.roll||'-'),st.phone||'-']],columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{cellWidth:30,halign:'center'},3:{cellWidth:45,halign:'center'}}}));
-    var y=doc.lastAutoTable.finalY+5;
-    doc.autoTable(Object.assign({},base,{startY:y,head:[['Attendance Period','Total Days','Present','Absent','Leave']],body:[[periodText(days[0],days[days.length-1]),days.length,c.P,c.A,c.L]],styles:Object.assign({},base.styles,{halign:'center',fontStyle:'bold'})}));
-    doc.autoTable(Object.assign({},base,{head:[['Date','Attendance']],body:days.map(function(d){return [fmtDate(d),words[(db.records[d]||{})[st.roll]]||'-'];}),columnStyles:{0:{cellWidth:55,halign:'center'},1:{halign:'center'}},didParseCell:function(d){statusCell(d,1);}}));
-    decorate(doc,'Individual Student Attendance','Period: '+periodText(days[0],days[days.length-1]));
-    doc.save('Student-'+String(st.roll)+'-'+a+'-to-'+b+'.pdf');close();toast('PDF downloaded');
-  };
-})();
-</script>
+
 
 </body>
-</html>
+</html><script>
+/* Compact VIP PDF system. Only PDF creation handlers are replaced. */
+(function(){
+  'use strict';
+  var C={green:[5,73,49],deep:[3,45,31],gold:[205,166,74],ink:[30,48,38],muted:[91,105,95],line:[196,207,198],p:[18,126,61],a:[190,42,48],l:[190,132,20]};
+  var selectedStudent=null;
+  function clean(v){return String(v==null?'':v);}
+  function dateLabel(v){if(!v)return '-';var a=String(v).split('-');return a.length===3?a[2]+' '+(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(a[1])-1]||a[1])+' '+a[0]:v;}
+  function monthLabel(v){var a=v.split('-');return (['January','February','March','April','May','June','July','August','September','October','November','December'][Number(a[1])-1]||v)+' '+a[0];}
+  function validDates(){var out=[];Object.keys(db.records||{}).sort().forEach(function(d){var r=db.records[d]||{};if(Object.keys(r).some(function(k){return r[k]==='P'||r[k]==='A'||r[k]==='L';}))out.push(d);});return out;}
+  function dateRange(){var byRange=el('byRange')&&el('byRange').style.display!=='none';var a,b,label;if(byRange){a=el('repFrom').value;b=el('repTo').value;if(!a||!b||a>b)return {bad:true,days:[]};label=dateLabel(a)+' to '+dateLabel(b);}else{var m=el('repMonth').value;if(!m)return {bad:true,days:[]};a=m+'-01';var p=m.split('-'),last=new Date(Number(p[0]),Number(p[1]),0).getDate();b=m+'-'+String(last).padStart(2,'0');label=monthLabel(m);}
+    return {a:a,b:b,label:label,days:validDates().filter(function(d){return d>=a&&d<=b;})};
+  }
+  function newDoc(){return new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});}
+  function capLogo(doc,x,y){
+    doc.setDrawColor.apply(doc,C.gold);doc.setLineWidth(.45);doc.setFillColor.apply(doc,C.deep);doc.circle(x,y,7.1,'FD');
+    doc.setDrawColor.apply(doc,C.gold);doc.setLineWidth(.3);doc.ellipse(x,y,5.7,5.7,'S');
+    /* Graduation-cap mark matching the app's existing 🎓 identity. */
+    doc.setFillColor.apply(doc,C.gold);doc.setDrawColor.apply(doc,C.gold);
+    doc.triangle(x-4.2,y-1,x,y-3.1,x+4.2,y-1,'FD');doc.line(x-2.8,y+.2,x+2.8,y+.2);doc.line(x+3.7,y-1,x+4.4,y+2.4);doc.circle(x+4.4,y+2.7,.45,'F');
+    doc.setLineWidth(.55);doc.line(x-4.3,y+3.6,x-2.7,y+4.8);doc.line(x-2.7,y+4.8,x-1.2,y+3.7);doc.line(x+4.3,y+3.6,x+2.7,y+4.8);doc.line(x+2.7,y+4.8,x+1.2,y+3.7);
+  }
+  function headerFooter(doc,title,period){
+    var W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),s=db.setup||{},pages=doc.getNumberOfPages();
+    for(var n=1;n<=pages;n++){
+      doc.setPage(n);
+      doc.setFillColor.apply(doc,C.deep);doc.rect(0,0,W,1.7,'F');
+      capLogo(doc,15,10);
+      doc.setFont('times','bold');doc.setFontSize(16);doc.setTextColor.apply(doc,C.green);
+      doc.text(clean(s.college||'College Name'),W/2,10.2,{align:'center',maxWidth:W-75});
+      doc.setFont('times','bold');doc.setFontSize(10);doc.setTextColor.apply(doc,C.green);
+      doc.text(clean(s.dept||'Department Name'),W-13,10.1,{align:'right',maxWidth:47});
+      doc.setDrawColor.apply(doc,C.gold);doc.setLineWidth(.35);doc.line(13,17.2,W-13,17.2);
+      doc.setFont('helvetica','normal');doc.setFontSize(7.2);doc.setTextColor.apply(doc,C.ink);
+      var total=(db.students||[]).length;
+      var meta='Teacher: '+clean(s.teacher||'-')+'     |     Class: '+clean(s.cls||'-')+'     |     Subject: '+clean(s.subject||'-')+'     |     Total Students: '+total;
+      doc.text(meta,W/2,22.2,{align:'center',maxWidth:W-26});
+      doc.setFont('times','bold');doc.setFontSize(12);doc.setTextColor.apply(doc,C.green);
+      doc.text(clean(title),W/2,29.2,{align:'center',maxWidth:W-26});
+      if(period){doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,C.muted);doc.text(clean(period),W/2,32.4,{align:'center',maxWidth:W-26});}
+      doc.setDrawColor.apply(doc,C.gold);doc.setLineWidth(.35);doc.line(13,H-10,W-13,H-10);
+      doc.setFont('helvetica','bold');doc.setFontSize(7.2);doc.setTextColor.apply(doc,C.green);
+      doc.text('Powered by Smart Attendance',W/2,H-5.5,{align:'center'});
+      doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.setTextColor.apply(doc,C.muted);
+      doc.text('Page '+n+' / '+pages,W-13,H-5.5,{align:'right'});
+    }
+  }
+  function baseTable(extra){return Object.assign({theme:'grid',margin:{left:13,right:13,top:36,bottom:13},showHead:'everyPage',rowPageBreak:'avoid',styles:{font:'helvetica',fontSize:7.1,textColor:C.ink,lineColor:C.line,lineWidth:.15,cellPadding:1.15,minCellHeight:4.1,valign:'middle'},headStyles:{fillColor:C.green,textColor:[255,245,215],fontStyle:'bold',halign:'center',fontSize:7.2,cellPadding:1.25},alternateRowStyles:{fillColor:[247,250,247]},bodyStyles:{minCellHeight:4.1}},extra||{});}
+  function statusHook(d){if(d.section!=='body')return;var v=String(d.cell.raw||'');if(v==='P'||v==='Present'){d.cell.styles.textColor=C.p;d.cell.styles.fontStyle='bold';}else if(v==='A'||v==='Absent'){d.cell.styles.textColor=C.a;d.cell.styles.fontStyle='bold';}else if(v==='L'||v==='Leave'){d.cell.styles.textColor=C.l;d.cell.styles.fontStyle='bold';}}
+  function finish(doc,title,period,file){headerFooter(doc,title,period);doc.save(file);}
+  function tally(st,days){var c={P:0,A:0,L:0};days.forEach(function(d){var v=(db.records[d]||{})[st.roll];if(c[v]!=null)c[v]++;});var t=c.P+c.A+c.L;return {P:c.P,A:c.A,L:c.L,percent:t?Math.round(c.P*100/t)+'%':'-'};}
+  function monthKeys(a,b){var out=[],x=a.slice(0,7),y=b.slice(0,7),p=x.split('-'),cur=new Date(Number(p[0]),Number(p[1])-1,1),end=y.split('-');var stop=new Date(Number(end[0]),Number(end[1])-1,1);while(cur<=stop&&out.length<240){out.push(cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0'));cur.setMonth(cur.getMonth()+1);}return out;}
+  function makeAllStudents(){
+    var students=db.students||[];if(!students.length){popup('No student record added yet. Please add a student first.');return;}
+    var labels=[];(students||[]).forEach(function(st){(st.extra||[]).forEach(function(x){var k=clean(x.label).trim();if(k&&!labels.some(function(y){return y.toLowerCase()===k.toLowerCase();})&&clean(x.value).trim())labels.push(k);});});
+    var showPhone=students.some(function(st){return clean(st.phone).trim()!=='';});
+    var heads=['S.No.','Name','Father Name','Roll Number'];if(showPhone)heads.push('WhatsApp');labels.forEach(function(k){heads.push(k);});
+    var rows=students.map(function(st,i){var row=[i+1,st.name||'-',st.father||'-',st.roll||'-'];if(showPhone)row.push(st.phone||'');labels.forEach(function(k){var x=(st.extra||[]).find(function(z){return clean(z.label).trim().toLowerCase()===k.toLowerCase();});row.push(x?x.value:'');});return row;});
+    var doc=newDoc();doc.autoTable(baseTable({head:[heads],body:rows,styles:{font:'helvetica',fontSize:labels.length>3?6.2:7.1,textColor:C.ink,lineColor:C.line,lineWidth:.15,cellPadding:1.1,minCellHeight:4,valign:'middle'},columnStyles:{0:{cellWidth:12,halign:'center'},1:{halign:'left'},2:{halign:'left'},3:{cellWidth:23,halign:'center'}}}));
+    finish(doc,'Record of All Students','Complete student list · Generated '+dateLabel(localDate()),'All-Students-Record-'+localDate()+'.pdf');
+  }
+  function makeToday(){
+    var day=localDate(),rec=(db.records||{})[day]||{},students=db.students||[];
+    if(!Object.keys(rec).some(function(k){return rec[k]==='P'||rec[k]==='A'||rec[k]==='L';})){popup("You have not taken today's attendance yet. Please take today's attendance first.");return;}
+    var rows=students.map(function(st,i){return [i+1,st.name||'-',st.father||'-',st.roll||'-',rec[st.roll]||'-'];});
+    var doc=newDoc();doc.autoTable(baseTable({head:[['S.No.','Name','Father Name','Roll Number','Attendance']],body:rows,columnStyles:{0:{cellWidth:12,halign:'center'},1:{halign:'left'},2:{halign:'left'},3:{cellWidth:25,halign:'center'},4:{cellWidth:25,halign:'center'}},didParseCell:statusHook}));
+    finish(doc,"Today's Attendance",'Attendance date: '+dateLabel(day),'Today-Attendance-'+day+'.pdf');
+  }
+  function makeClassReport(share,btn){
+    var r=dateRange();if(r.bad){toast('Please select a valid attendance period.');return;}if(!r.days.length){if(typeof showNoData==='function')showNoData();else popup('No attendance data found for this period.');return;}
+    if(!(db.students||[]).length){toast('No students added yet.');return;}
+    var rows=db.students.map(function(st,i){var c=tally(st,r.days);return [i+1,st.name||'-',st.father||'-',st.roll||'-',c.P,c.A,c.L,c.percent];});
+    var doc=newDoc();doc.autoTable(baseTable({head:[['S.No.','Name','Father Name','Roll Number','P','A','L','Percent']],body:rows,columnStyles:{0:{cellWidth:11,halign:'center'},1:{halign:'left'},2:{halign:'left'},3:{cellWidth:22,halign:'center'},4:{cellWidth:10,halign:'center'},5:{cellWidth:10,halign:'center'},6:{cellWidth:10,halign:'center'},7:{cellWidth:17,halign:'center'}},didParseCell:statusHook}));
+    headerFooter(doc,'Attendance Report','Period: '+r.label+' · '+r.days.length+' attendance day(s)');
+    var filename='Attendance-Report-'+r.label.replace(/[^a-z0-9-]/gi,'-')+'.pdf';
+    if(share){try{var f=new File([doc.output('blob')],filename,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:filename}).catch(function(e){if(e.name!=='AbortError')toast('Sharing failed. Use Direct Download.');});}else toast('Sharing is not available. Use Direct Download.');}catch(e){toast('PDF could not be shared.');}}
+    else{doc.save(filename);toast('PDF downloaded.');}
+  }
+  function makeOneStudent(st,a,b){
+    if(!st){toast('Please select a student first.');return;}
+    var err=el('stDlErr');if(err)err.textContent='';
+    if(!a||!b||a>b){if(err)err.textContent='Please select a valid From Date and To Date.';return;}
+    var all=validDates().filter(function(d){return d>=a&&d<=b&&(db.records[d]||{})[st.roll];});
+    if(!all.length){if(err)err.textContent='No attendance found for this student in the selected period.';return;}
+    var months=monthKeys(a,b),mRows=[],grand={P:0,A:0,L:0},self=st;
+    months.forEach(function(m){var md=all.filter(function(d){return d.slice(0,7)===m;});var c=tally(self,md);grand.P+=c.P;grand.A+=c.A;grand.L+=c.L;var n=c.P+c.A+c.L;mRows.push([monthLabel(m),c.P,c.A,c.L,n?Math.round(c.P*100/n)+'%':'-']);});
+    var total=grand.P+grand.A+grand.L;mRows.push(['TOTAL',grand.P,grand.A,grand.L,total?Math.round(grand.P*100/total)+'%':'-']);
+    var dRows=all.map(function(d,i){var v=(db.records[d]||{})[st.roll]||'-';var dayName=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(d+'T00:00:00').getDay()];return [i+1,dateLabel(d),dayName,v];});
+    var doc=newDoc();
+    doc.autoTable(baseTable({head:[['Student','Father Name','Roll Number','WhatsApp']],body:[[st.name||'-',st.father||'-',st.roll||'-',st.phone||'-']],columnStyles:{0:{halign:'left'},1:{halign:'left'},2:{cellWidth:25,halign:'center'},3:{cellWidth:38,halign:'center'}}}));
+    var y=doc.lastAutoTable.finalY+2.2;
+    doc.autoTable(baseTable({startY:y,head:[['Month Wise Summary','P','A','L','Percent']],body:mRows,columnStyles:{0:{halign:'left'},1:{cellWidth:15,halign:'center'},2:{cellWidth:15,halign:'center'},3:{cellWidth:15,halign:'center'},4:{cellWidth:23,halign:'center'}},didParseCell:statusHook,willDrawCell:function(d){if(d.section==='body'&&d.row.index===mRows.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=[232,242,234];}}}));
+    y=doc.lastAutoTable.finalY+2.2;
+    doc.autoTable(baseTable({startY:y,head:[['S.No.','Date','Day','Attendance']],body:dRows,columnStyles:{0:{cellWidth:12,halign:'center'},1:{cellWidth:36,halign:'center'},2:{cellWidth:22,halign:'center'},3:{cellWidth:30,halign:'center'}},didParseCell:statusHook}));
+    headerFooter(doc,'Record of This Student','Attendance period: '+dateLabel(a)+' to '+dateLabel(b));
+    doc.save('Student-'+String(st.roll)+'-'+a+'-to-'+b+'.pdf');toast('Student PDF downloaded.');
+    var modal=el('stDl');if(modal)modal.style.display='none';
+  }
+  window.printToday=makeToday;
+  window.getReport=function(btn,share){makeClassReport(!!share,btn);};
+  window.printReport=function(){makeClassReport(false);};
+  var allBtn=el('stPdf');if(allBtn)allBtn.onclick=makeAllStudents;
+  window.studentMenu=function(i){
+    var st=(db.students||[])[i];if(!st)return;selectedStudent=st;
+    choose(st.name+'\nFather: '+(st.father||'-')+'\nRoll: '+st.roll,[['Edit',function(){editStudent(i);}],['Delete',function(){delStudent(i);}],['Download Student Record',function(){selectedStudent=st;el('stDlName').textContent=st.name+' · '+(st.father||'-')+' · Roll '+st.roll;el('stFrom').value='';el('stTo').value='';el('stDlErr').textContent='';el('stDl').style.display='flex';}],['Cancel']]);
+  };
+  var oneBtn=el('stDlGo');if(oneBtn)oneBtn.onclick=function(){makeOneStudent(selectedStudent,el('stFrom').value,el('stTo').value);};
+})();
+</script>
