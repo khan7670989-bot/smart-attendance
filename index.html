@@ -473,7 +473,8 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <button class="backBtn" onclick="openHome()">Back to Home</button>
 </div></div>
 
-<div id="record" class="screen"><div class="card wide">
+<div id="record" class="screen">
+<div id="stHead"><i>🎓</i><div><b>Smart <em>Attendance</em></b><span>Mark • Record • Report</span></div></div><div class="card wide">
 <h2>Students <span>Record</span></h2>
 <button class="green" onclick="toggleAdd()">+ Add Student</button>
 <div id="addForm" style="display:none">
@@ -1758,5 +1759,11 @@ var tabs=document.createElement('div');tabs.id='stTabs';
 card.insertBefore(tabs,add);
 })();
 </script>
+<style>
+#stHead{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;text-align:center}
+#stHead i{font-style:normal;flex:none;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;background:var(--card);border:3px double var(--gold);box-shadow:0 0 12px #f4c55a66}
+#stHead b{display:block;font-family:Georgia,serif;font-size:23px;line-height:1.15;color:#fff}#stHead em{font-style:normal;color:var(--gold)}
+#stHead span{display:inline-block;margin-top:3px;padding:1px 12px;border:1.5px solid var(--gold);border-radius:20px;background:#031a12;color:#fff;font-size:10px;font-weight:bold;letter-spacing:1px}
+</style>
 </body>
 </html>
