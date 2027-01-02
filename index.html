@@ -405,6 +405,7 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div class="stats" id="stats"></div>
 <div class="menuGrid">
 <button class="menu takeBtn" onclick="takeClick()"><i>✓</i><span>Take Attendance</span></button>
+<button class="menu aiHomeTile" onclick="openAIAssistant()"><i>✦</i><span>AI Assistant</span></button>
 <button class="menu " onclick="showToday()"><i>📋</i><span>Today</span></button>
 <button class="menu " onclick="showRecord()"><i>👨‍🎓</i><span>Students</span></button>
 <button class="menu " onclick="showReport()"><i>📄</i><span>Report</span></button>
@@ -1992,5 +1993,126 @@ card.insertBefore(tabs,add);
   };
   // Expire old items on app load and whenever Recycle Bin is opened.
   pruneRecycleBin();
+})();
+</script>
+
+<style>
+/* AI Assistant — uses the app's existing visual language */
+.menu.aiHomeTile i{background:linear-gradient(145deg,#f4c55a,#c98a18)!important;color:#17352a!important;box-shadow:0 0 18px #f4c55a66}
+.menu.aiHomeTile span{color:#f4c55a!important}
+.aiScreen .card{max-width:760px}
+.aiTop{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:4px 2px 14px;margin-bottom:14px}
+.aiAvatar{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#f4c55a,#c98a18);color:#15352a;font-size:25px;font-weight:bold}
+.aiTop strong{display:block;color:var(--gold);font-size:18px}
+.aiTop small{color:#bcd2ff}
+.aiMessages{height:min(55vh,510px);min-height:260px;overflow:auto;padding:8px 3px;display:flex;flex-direction:column;gap:10px}
+.aiBubble{max-width:88%;padding:11px 14px;border-radius:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.aiBubble.user{align-self:flex-end;background:#174d3d;border:1px solid #2c8061}
+.aiBubble.bot{align-self:flex-start;background:#082a22;border:1px solid var(--line)}
+.aiBubble.pending{border:1px solid var(--gold)}
+.aiComposer{display:flex;gap:7px;align-items:flex-end;border-top:1px solid var(--line);padding-top:12px}
+.aiComposer textarea{flex:1;min-width:0;min-height:48px;max-height:130px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:#052a21;color:var(--ivory);padding:12px;font:inherit}
+.aiMini{width:44px;height:44px;min-width:44px;padding:0;margin:0;border-radius:12px;font-size:19px}
+.aiSend{width:52px;min-width:52px}
+.aiMenu{display:flex;justify-content:flex-end;position:relative}
+.aiMenu button{width:auto;margin:0;padding:7px 13px;font-size:20px;background:transparent;color:var(--gold);border:1px solid var(--line)}
+.aiMenuList{display:none;position:absolute;right:0;top:42px;z-index:10;min-width:180px;background:#082a22;border:1px solid var(--gold);border-radius:12px;padding:6px;box-shadow:0 10px 25px #0009}
+.aiMenuList button{display:block;width:100%;text-align:left;font-size:14px;margin:3px 0;padding:10px;background:transparent;color:var(--ivory);border:0}
+.aiSetupBox{max-width:560px;margin:auto}
+.aiHint{color:#bcd2ff;font-size:13px;line-height:1.6;margin-top:8px}
+.aiActionButtons{display:flex;gap:8px;margin-top:10px}
+.aiActionButtons button{flex:1;margin:0;padding:11px;font-size:15px}
+.aiPhotoPreview{max-width:100%;max-height:130px;border-radius:10px;margin:7px 0}
+.aiAttachLabel{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;border-radius:12px;background:#f4c55a;color:#17352a;font-size:20px;cursor:pointer}
+.aiComposer input[type=file]{display:none}
+@media(max-width:480px){.aiBubble{max-width:94%}.aiMessages{height:52vh}.aiComposer{gap:5px}}
+</style>
+
+<div id="aiSetup" class="screen aiScreen">
+ <div class="card aiSetupBox">
+  <div class="aiTop"><div class="aiAvatar">✦</div><div><strong>Turn on AI</strong><small>Gemini AI Assistant</small></div></div>
+  <p class="welcomeLine">Apni Gemini API key add karein. Aapki key sirf isi device ke browser mein save hogi.</p>
+  <button class="green" onclick="window.open('https://aistudio.google.com/apikey','_blank','noopener')">Make Free Key</button>
+  <label>Gemini API Key</label>
+  <div style="display:flex;gap:8px"><input id="aiKeyInput" type="password" placeholder="Paste your Gemini API key" autocomplete="off"><button class="grey" style="width:auto;min-width:80px;margin:0;padding:10px" onclick="aiPasteKey()">Paste</button></div>
+  <p class="aiHint">Key banane ke baad yahan paste karein. Har user apni khud ki key use karega.</p>
+  <button class="green" id="aiEnableBtn" onclick="aiEnable()">Turn On AI</button>
+  <button class="grey" onclick="openHome()">Back to Home</button>
+  <p id="aiSetupStatus" class="aiHint"></p>
+ </div>
+</div>
+
+<div id="aiChat" class="screen aiScreen">
+ <div class="card wide">
+  <div class="aiTop">
+   <div class="aiAvatar">✦</div><div style="flex:1"><strong>AI Assistant</strong><small id="aiStatus">Ready</small></div>
+   <div class="aiMenu"><button aria-label="AI menu" onclick="aiToggleMenu()">⋮</button><div class="aiMenuList" id="aiMenuList">
+    <button onclick="aiChangeKey()">Change API key</button>
+    <button onclick="aiClearChat()">Clear chat</button>
+    <button onclick="aiTurnOff()">Turn off AI</button>
+   </div></div>
+  </div>
+  <div id="aiMessages" class="aiMessages"></div>
+  <div id="aiPendingArea"></div>
+  <div class="aiComposer">
+   <label class="aiAttachLabel" title="Attach photo" style="margin:0">📎<input id="aiGallery" type="file" accept="image/*" onchange="aiPickImage(this)"></label>
+   <label class="aiAttachLabel" title="Camera" style="margin:0">📷<input id="aiCamera" type="file" accept="image/*" capture="environment" onchange="aiPickImage(this)"></label>
+   <button class="aiMini" title="Microphone" onclick="aiVoice()">🎙️</button>
+   <textarea id="aiInput" placeholder="Message..." rows="1" onkeydown="aiInputKey(event)"></textarea>
+   <button class="aiMini aiSend green" title="Send" onclick="aiSend()">➤</button>
+  </div>
+  <div id="aiPhotoArea"></div>
+  <button class="backBtn" onclick="openHome()">Back to Home</button>
+ </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var KEY='smartAttendanceGeminiKey_v1', HISTORY='smartAttendanceGeminiChat_v1';
+var aiImage=null, aiPending=null, aiBusy=false, aiRecognition=null;
+function byId(id){return document.getElementById(id);}
+function key(){return localStorage.getItem(KEY)||'';}
+function escAI(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+function chat(){try{return JSON.parse(localStorage.getItem(HISTORY)||'[]');}catch(e){return [];}}
+function saveChat(a){try{localStorage.setItem(HISTORY,JSON.stringify(a.slice(-60)));}catch(e){}}
+function addBubble(role,content,photo){var d=document.createElement('div');d.className='aiBubble '+role;d.textContent=content;if(photo){var im=document.createElement('img');im.src=photo;im.className='aiPhotoPreview';d.appendChild(document.createElement('br'));d.appendChild(im);}byId('aiMessages').appendChild(d);byId('aiMessages').scrollTop=byId('aiMessages').scrollHeight;}
+function drawChat(){byId('aiMessages').innerHTML='';chat().forEach(function(m){addBubble(m.role,m.text,m.photo);});}
+window.openAIAssistant=function(){if(!key()){byId('aiKeyInput').value='';byId('aiSetupStatus').textContent='';showScreen('aiSetup');}else{drawChat();showScreen('aiChat');if(!chat().length)addBubble('bot','Assalam-o-Alaikum! Main aapki Smart Attendance app ka AI assistant hoon. Aap Urdu, Roman Urdu ya English mein baat kar sakte hain.');}};
+window.aiPasteKey=async function(){try{var t=await navigator.clipboard.readText();byId('aiKeyInput').value=t.trim();}catch(e){byId('aiSetupStatus').textContent='Clipboard permission nahi mili. Key ko manually paste karein.';}};
+async function gemini(parts,system){var k=key();var body={system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts:parts}],generationConfig:{temperature:.2,responseMimeType:'application/json'}};var r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});}catch(e){throw new Error('Internet connection nahi hai. Internet check karke dobara koshish karein.');}var data={};try{data=await r.json();}catch(e){}if(!r.ok){var msg=(data.error&&data.error.message)||'';if(r.status===400||r.status===401||r.status===403)throw new Error('API key ghalat hai ya us key ko Gemini access ki ijazat nahi. Key dobara check karein.');if(r.status===429)throw new Error('Gemini ki free limit filhal khatam ho gayi hai. Kuch der baad dobara try karein.');throw new Error('Gemini se rabta nahi ho saka ('+r.status+'). Thori der baad dobara koshish karein.');}var out=data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts||[];var txt=out.map(function(x){return x.text||'';}).join('');if(!txt)throw new Error('AI ka jawab nahi mila. Dobara koshish karein.');return txt;}
+window.aiEnable=async function(){var k=byId('aiKeyInput').value.trim();if(!k){byId('aiSetupStatus').textContent='Pehle API key paste karein.';return;}var b=byId('aiEnableBtn');b.disabled=true;b.textContent='Checking...';try{var old=key();localStorage.setItem(KEY,k);await gemini([{text:'Reply with exactly {"ok":true}'}],'You are a key test. Return only JSON {"ok":true}.');byId('aiSetupStatus').textContent='';drawChat();showScreen('aiChat');if(!chat().length)addBubble('bot','AI on ho gaya! Ab aap mujh se attendance, students aur reports ke bare mein baat kar sakte hain.');}catch(e){if(key()===k){if(old)localStorage.setItem(KEY,old);else localStorage.removeItem(KEY);}byId('aiSetupStatus').textContent=e.message||'Key test nahi ho saki.';}finally{b.disabled=false;b.textContent='Turn On AI';}};
+window.aiToggleMenu=function(){var m=byId('aiMenuList');m.style.display=m.style.display==='block'?'none':'block';};
+window.aiChangeKey=function(){byId('aiMenuList').style.display='none';byId('aiKeyInput').value='';byId('aiSetupStatus').textContent='Nayi key paste karke Turn On AI dabayein.';showScreen('aiSetup');};
+window.aiClearChat=function(){byId('aiMenuList').style.display='none';if(confirm('Chat clear karni hai?')){localStorage.removeItem(HISTORY);drawChat();addBubble('bot','Chat clear ho gayi. Main madad ke liye tayyar hoon.');}};
+window.aiTurnOff=function(){byId('aiMenuList').style.display='none';if(confirm('AI band karna aur saved API key delete karni hai?')){localStorage.removeItem(KEY);localStorage.removeItem(HISTORY);openHome();}};
+window.aiPickImage=function(inp){var f=inp.files&&inp.files[0];if(!f)return;if(!f.type.startsWith('image/')){alert('Sirf image select karein.');return;}if(f.size>8*1024*1024){alert('Photo 8 MB se chhoti honi chahiye.');inp.value='';return;}var reader=new FileReader();reader.onload=function(){aiImage={data:String(reader.result).split(',')[1],mime:f.type,url:reader.result};byId('aiPhotoArea').innerHTML='<div class="aiHint">Photo attached <button class="grey" style="width:auto;padding:5px 9px;margin:0 0 0 8px;font-size:12px" onclick="aiRemoveImage()">Remove</button><br><img class="aiPhotoPreview" src="'+reader.result+'"></div>';};reader.readAsDataURL(f);inp.value='';};
+window.aiRemoveImage=function(){aiImage=null;byId('aiPhotoArea').innerHTML='';};
+window.aiVoice=function(){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Is browser mein voice typing supported nahi. Keyboard ka microphone use karein.');return;}if(aiRecognition){aiRecognition.stop();aiRecognition=null;return;}var r=new SR();aiRecognition=r;r.lang='ur-PK';r.interimResults=true;r.continuous=false;var base=byId('aiInput').value;r.onresult=function(e){var t='';for(var i=e.resultIndex;i<e.results.length;i++)t+=e.results[i][0].transcript;if(t)byId('aiInput').value=(base?base+' ':'')+t;};r.onerror=function(){byId('aiStatus').textContent='Voice input unavailable';};r.onend=function(){aiRecognition=null;byId('aiStatus').textContent='Ready';};byId('aiStatus').textContent='Listening... Urdu/English';r.start();};
+window.aiInputKey=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSend();}};
+function context(){var all=[{setup:db.setup,students:db.students,records:db.records}].concat(db.others||[]);return all.map(function(c,i){return {classIndex:i,className:(c.setup&&c.setup.cls)||'',subject:(c.setup&&c.setup.subject)||'',teacher:(c.setup&&c.setup.teacher)||'',students:(c.students||[]).map(function(st){return {name:st.name,father:st.father,roll:String(st.roll),phone:st.phone||'',extra:st.extra||[]};}),attendanceDates:Object.keys(c.records||{}).sort(),records:c.records||{}};});}
+function systemPrompt(){return 'You are an assistant embedded inside Smart Attendance app. Understand Urdu, Roman Urdu and English and reply in the same language as user. App data is supplied below. Never claim an action happened unless requested action is represented in JSON. Return ONLY valid JSON with shape {"reply":"text","action":null OR {"type":"...","...":...}}. Available actions: add_students {type:"add_students",students:[{name,roll,father,phone}]}; edit_student {type:"edit_student",roll,updates:{name?,father?,phone?,roll?}}; delete_student {type:"delete_student",roll}; mark_attendance {type:"mark_attendance",date:"YYYY-MM-DD",marks:[{roll,status:"P"|"A"|"L"}]}; open_students {type:"open_students"}; open_today {type:"open_today"}; open_report {type:"open_report"}; make_all_students_pdf {type:"make_all_students_pdf"}; make_today_pdf {type:"make_today_pdf"}; write_notice {type:"write_notice",text:"notice text"}; search_students {type:"search_students",query:"..."}; no action. Never invent roll numbers or student data. For register photo, extract visible rows and propose add_students; if uncertain mark confidence in reply and omit unreadable rows. For attendance voice, map present/absent/leave to P/A/L and include only explicitly identified students; ask a question if ambiguous. Do not perform destructive changes without confirmation; client will ask confirmation. Context JSON: '+JSON.stringify(context());}
+window.aiSend=async function(){if(aiBusy)return;var q=byId('aiInput').value.trim();if(!q&&!aiImage)return;aiBusy=true;byId('aiStatus').textContent='Thinking...';var photo=aiImage;byId('aiInput').value='';byId('aiPhotoArea').innerHTML='';aiImage=null;addBubble('user',q||'Please inspect this photo.',photo&&photo.url);var hist=chat();hist.push({role:'user',text:q||(photo?'Please inspect this photo.':'' )});saveChat(hist);var parts=[{text:systemPrompt()+'\nUser request: '+q}];if(photo)parts.push({inline_data:{mime_type:photo.mime,data:photo.data}});try{var raw=await gemini(parts,'Follow the system instructions in the user message. Output valid JSON only.');var obj;try{obj=JSON.parse(raw.replace(/^```json\s*/i,'').replace(/```\s*$/,'').trim());}catch(e){obj={reply:raw,action:null};}var reply=obj.reply||'Theek hai.';addBubble('bot',reply);hist=chat();hist.push({role:'model',text:reply});saveChat(hist);if(obj.action)aiPrepareAction(obj.action);}catch(e){addBubble('bot',e.message||'Kuch masla hua.');}finally{aiBusy=false;byId('aiStatus').textContent='Ready';}};
+function aiPrepareAction(a){var preview='',danger=false;if(a.type==='add_students'){preview='Ye students add honge:\n'+(a.students||[]).map(function(x){return x.name+' — Roll '+x.roll;}).join('\n');danger=true;}
+else if(a.type==='edit_student'){preview='Student '+a.roll+' ki information update hogi:\n'+JSON.stringify(a.updates);danger=true;}
+else if(a.type==='delete_student'){preview='Student Roll '+a.roll+' delete hoga.';danger=true;}
+else if(a.type==='mark_attendance'){preview='Attendance save hogi: '+a.date+'\n'+(a.marks||[]).map(function(x){return x.roll+': '+x.status;}).join('\n');danger=true;}
+else if(a.type==='write_notice'){preview='Notice draft:\n'+a.text;danger=true;}
+else{aiRunAction(a);return;}
+aiPending=a;byId('aiPendingArea').innerHTML='<div class="aiBubble pending"><b>Confirm action</b><br>'+escAI(preview).replace(/\n/g,'<br>')+'<div class="aiActionButtons"><button class="green" onclick="aiConfirmAction(true)">Yes</button><button class="grey" onclick="aiConfirmAction(false)">No</button></div></div>';byId('aiMessages').scrollTop=byId('aiMessages').scrollHeight;}
+window.aiConfirmAction=function(yes){var a=aiPending;aiPending=null;byId('aiPendingArea').innerHTML='';if(!yes){addBubble('bot','Theek hai, koi tabdeeli nahi ki gayi.');return;}aiRunAction(a);};
+function aiRunAction(a){try{var msg='';if(a.type==='add_students'){(a.students||[]).forEach(function(st){if(!st.name||!st.roll)throw new Error('Name ya roll missing hai.');if(db.students.some(function(x){return String(x.roll)===String(st.roll);}))throw new Error('Roll '+st.roll+' pehle se mojood hai. Duplicate add nahi kiya.');db.students.push({name:String(st.name),roll:String(st.roll),father:String(st.father||''),phone:String(st.phone||'')});});db.students.sort(function(x,y){return String(x.roll).localeCompare(String(y.roll),undefined,{numeric:true});});save();showRecord();msg='Students add ho gaye.';}
+else if(a.type==='edit_student'){var i=db.students.findIndex(function(x){return String(x.roll)===String(a.roll);});if(i<0)throw new Error('Student nahi mila.');var st=db.students[i],u=a.updates||{};['name','father','phone','roll'].forEach(function(k){if(u[k]!=null)st[k]=String(u[k]);});save();showRecord();msg='Student record update ho gaya.';}
+else if(a.type==='delete_student'){var i=db.students.findIndex(function(x){return String(x.roll)===String(a.roll);});if(i<0)throw new Error('Student nahi mila.');var st=db.students[i],att={};Object.keys(db.records||{}).forEach(function(d){if(db.records[d]&&db.records[d][st.roll])att[d]=db.records[d][st.roll];});db.recycleBin=db.recycleBin||[];db.recycleBin.push({type:'student',student:JSON.parse(JSON.stringify(st)),attendance:att,setup:JSON.parse(JSON.stringify(db.setup||{})),deletedAt:Date.now()});Object.keys(db.records||{}).forEach(function(d){delete db.records[d][st.roll];});db.students.splice(i,1);save();msg='Student Recycle Bin mein move ho gaya.';}
+else if(a.type==='mark_attendance'){if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date||''))throw new Error('Date format sahi nahi.');db.records[a.date]=db.records[a.date]||{};(a.marks||[]).forEach(function(x){if(!db.students.some(function(st){return String(st.roll)===String(x.roll);}))throw new Error('Roll '+x.roll+' nahi mila.');if(['P','A','L'].indexOf(x.status)<0)throw new Error('Status P/A/L hona chahiye.');});(a.marks||[]).forEach(function(x){db.records[a.date][x.roll]=x.status;});save();msg='Attendance save ho gayi.';}
+else if(a.type==='open_students'){showRecord();msg='Students record khol diya.';}
+else if(a.type==='open_today'){showToday();msg='Today screen khol di.';}
+else if(a.type==='open_report'){showReport();msg='Report screen khol di.';}
+else if(a.type==='make_all_students_pdf'){makeAllStudents();msg='PDF report banane ka process shuru kiya.';}
+else if(a.type==='make_today_pdf'){makeToday();msg='Today PDF banane ka process shuru kiya.';}
+else if(a.type==='write_notice'){msg='Notice tayyar hai:\n'+String(a.text||'');}
+else if(a.type==='search_students'){var q=String(a.query||'').toLowerCase();var hits=db.students.filter(function(x){return [x.name,x.father,x.roll,x.phone].join(' ').toLowerCase().indexOf(q)>=0;});msg=hits.length?hits.map(function(x){return x.name+' | Roll '+x.roll+' | Father: '+(x.father||'-')+' | WhatsApp: '+(x.phone||'-');}).join('\n'):'Koi matching student nahi mila.';}
+else{msg='Ye action abhi supported nahi.';}addBubble('bot',msg);var h=chat();h.push({role:'model',text:msg});saveChat(h);}catch(e){addBubble('bot','Action nahi ho saka: '+(e.message||'unknown error'));}}
+window.addEventListener('online',function(){if(byId('aiStatus'))byId('aiStatus').textContent='Internet connected';});
 })();
 </script>
