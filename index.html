@@ -404,8 +404,8 @@ button.mini{width:auto;margin:0 0 0 6px;padding:4px 12px;font-size:12px}
 <div id="who"></div>
 <div id="classBar"></div>
 <div class="stats" id="stats"></div>
-<button class="takeQuick" onclick="takeClick()"><span>✓</span> Take Attendance</button>
 <div class="menuGrid">
+<button class="menu takeBtn" onclick="takeClick()"><i>✓</i><span>Take Attendance</span></button>
 <button class="menu" onclick="showToday()"><i>📋</i><span>Today</span></button>
 <button class="menu" onclick="showRecord()"><i>👨‍🎓</i><span>Students</span></button>
 <button class="menu" onclick="showReport()"><i>📄</i><span>Report</span></button>
@@ -1009,7 +1009,7 @@ function welcome(){el('splashTitle').textContent='Welcome to Smart Attendance';e
 if(document.body.classList.contains('admin')||!(window.firebase&&firebase.apps.length)){hide();return;}
 var first=true;
 firebase.auth().onAuthStateChanged(function(u){if(!u){signedOutSeen=true;first=false;hide();return;}
-if(first){first=false;if(has())(pages[wanted]||openHome)();else afterLogin();hide();}else if(signedOutSeen){signedOutSeen=false;if(has())openHome();else afterLogin();welcome();}});
+if(first){first=false;if(has())(pages[wanted]||openHome)();else showScreen('setup');hide();}else if(signedOutSeen){signedOutSeen=false;if(has())openHome();else showScreen('setup');welcome();}});
 setTimeout(function(){if(first)el('splashText').textContent='Still loading. Check your internet and reload.';},12000);
 })();
 </script>
@@ -1886,7 +1886,7 @@ body:has(#aiSetup[style*="display: block"]){padding-top:calc(8px + env(safe-area
     if(!splash||splash.classList.contains('off'))return;
     try{
       var u=(window.firebase&&firebase.apps&&firebase.apps.length)?firebase.auth().currentUser:null;
-      if(u){if(db&&db.setup)openHome();else afterLogin();}
+      if(u){if(db&&db.setup)openHome();else showScreen('setup');}
       else if(document.getElementById('login'))showScreen('login');
     }catch(e){
       if(document.getElementById('login'))showScreen('login');
@@ -1896,6 +1896,16 @@ body:has(#aiSetup[style*="display: block"]){padding-top:calc(8px + env(safe-area
 })();
 </script>
 
+<style>
+#home .menuGrid .takeBtn{min-height:0!important;padding:0!important;gap:0!important}
+#home .menuGrid .takeBtn i{width:132px!important;height:132px!important;font-size:60px!important;display:flex;align-items:center;justify-content:center;margin-bottom:-8px!important}
+#home .menuGrid .takeBtn span{width:auto!important;max-width:100%!important;min-width:230px!important;font-size:19px!important;padding:8px 16px!important}
+#home .takeBtn:not(.due) i{background:radial-gradient(circle at 35% 30%,#8dff9e,#17a53f 70%)!important;color:#04200f!important}
+#home .takeBtn:not(.due) span{background:#137a33!important;color:#fff!important}
+</style>
+<script>
+if(window.firebase&&firebase.apps.length)firebase.auth().onAuthStateChanged(function(){el('gate').style.display='none';el('meBox').style.display='none';});
+</script>
 </body>
 </html><script>
 /* Compact VIP PDF system. Only PDF creation handlers are replaced. */
@@ -2235,4 +2245,13 @@ var tiles=Array.prototype.slice.call(grid.querySelectorAll('.menu:not(.takeBtn)'
 if(n==='AI Assistant')t.querySelector('i').innerHTML='<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M32 12V4" stroke="#7fd4ff" stroke-width="3"/><circle cx="32" cy="4" r="3.5" fill="#7fd4ff"/><rect x="3" y="22" width="8" height="18" rx="4" fill="#2f8fe8"/><rect x="53" y="22" width="8" height="18" rx="4" fill="#2f8fe8"/><rect x="9" y="11" width="46" height="40" rx="18" fill="#d9f1ff"/><rect x="15" y="19" width="34" height="23" rx="11" fill="#0a2a5e"/><circle cx="25" cy="30" r="4" fill="#4fe0ff"/><circle cx="39" cy="30" r="4" fill="#4fe0ff"/></svg>';});
 if(el('home').style.display==='block'&&db.setup)openHome();})();
 </script>
-
+<!-- TEMPORARY: AI Coming Soon. Delete this whole block to turn the AI Assistant back on. -->
+<div id="aiSoon" role="dialog" aria-modal="true" aria-labelledby="aiSoonTitle" style="display:none;position:fixed;inset:0;z-index:130;background:#000c;align-items:center;justify-content:center;padding:24px">
+<div style="width:100%;max-width:300px;box-sizing:border-box;padding:22px 18px;text-align:center;background:#0a3429;border:2px solid #f4c55a;border-radius:22px;box-shadow:0 0 24px #2fd47a66;color:#fff8e7">
+<h2 id="aiSoonTitle" style="margin:0;font-size:22px;color:#f4c55a">AI Assistant</h2>
+<p style="margin:6px 0;font-weight:bold;color:#3ddc97">Coming Soon</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.5">This feature is being prepared and will be available in the next update.</p>
+<button type="button" style="width:100%;margin:0;background:#f4c55a;color:#1d1503" onclick="el('aiSoon').style.display='none'">OK</button>
+</div></div>
+<script>window.openAIAssistant=function(){el('aiSoon').style.display='flex';};</script>
+<!-- END TEMPORARY -->
